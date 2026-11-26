@@ -1447,9 +1447,20 @@ function renderRail() {
       return `<button type="button" class="mbtn${st ? ' done' : ''}" data-m="${M.id}"${CUR && CUR.M.id === M.id ? ' aria-current="true"' : ''}><span class="mcode">${M.id}</span><span class="mt">${M.title}${M.hard ? '<i class="hard">uitdaging</i>' : ''}</span><span class="mst" aria-label="${st} van 3 sterren">${starsHTML(st)}</span></button>`;
     }).join('') + '</div></div>').join('');
 }
+/* Beginstand die je ziet: liefst een waarin de oplossing echt iets verandert (anders lijken Begin en Na gelijk). */
+function pickShown(M) {
+  for (let t = 0; t < 40; t++) {
+    const s = M.setup(rnd(8));
+    if (M.kind !== 'code') return s;
+    const me = new Machine(s);
+    execute(M._sol, me);
+    if (!sameState(me.snap(), s, Object.keys(s.vars))) return s;
+  }
+  return M.setup(rnd(8));
+}
 function openMission(id, restore) {
   const M = MISSIONS.find(x => x.id === id) || MISSIONS[0];
-  CUR = restore ? { ...restore, M } : { M, shown: M.setup(rnd(8)), attempts: 0, hint: false, sol: false, solArmed: false };
+  CUR = restore ? { ...restore, M } : { M, shown: pickShown(M), attempts: 0, hint: false, sol: false, solArmed: false };
   PROG.last = M.id; save();
   renderRail();
   const cur = $('#rail [aria-current="true"]');
@@ -1715,7 +1726,7 @@ const ACTIONS = {
   'm-hint': () => { CUR.hint = true; renderHintBox(); },
   'm-sol': () => { if (CUR.sol) return; if (!CUR.solArmed) { CUR.solArmed = true; } else { CUR.sol = true; } renderHintBox(); },
   'm-copy': () => { $('#code').value = CUR.M.sol; $('#code').focus(); },
-  'm-reroll': () => { CUR.shown = CUR.M.setup(rnd(8)); $('#m-fb').innerHTML = ''; renderMState(CUR.shown, null); },
+  'm-reroll': () => { CUR.shown = pickShown(CUR.M); $('#m-fb').innerHTML = ''; renderMState(CUR.shown, null); },
   'm-next': () => { const i = MISSIONS.indexOf(CUR.M); if (i < MISSIONS.length - 1) { openMission(MISSIONS[i + 1].id); window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' }); } },
   'p-check': checkQ,
   'p-next': () => nextQ(false),
