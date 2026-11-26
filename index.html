@@ -1,0 +1,1799 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Bitlab 328P</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: werkbank. Een smalle consolebalk met drie modi; daaronder een missierail en een werkblad.
+   Registers staan getekend als de registertabellen uit de ATmega328P-datasheet; een bit dat 1 is, brandt als een LED. */
+:root {
+  --bg: #E7EBEF;
+  --surface: #FAFBFC;
+  --surface-2: #EFF2F5;
+  --ink: #111A22;
+  --muted: #586675;
+  --line: #CBD3DB;
+  --led: #FFB020;
+  --led-ink: #2A1800;
+  --led-edge: #D98A06;
+  --led-glow: rgba(255, 176, 32, .5);
+  --amber-ink: #9A5200;
+  --pad: #E1E6EB;
+  --pad-ink: #7A8794;
+  --ok: #157A3C; --ok-bg: #DFF3E6;
+  --err: #BE2830; --err-bg: #FBE4E4;
+  --warn-bg: #FFF1D6;
+  --code-bg: #F2F4F7;
+  --syn-reg: #9A5200; --syn-bit: #0B7383; --syn-num: #3446BE; --syn-kw: #84289A; --syn-com: #74838F;
+  --pcb: #17222A; --pcb-dot: #24333D; --pcb-ink: #D3DEE6; --pcb-muted: #7D93A4;
+  --red-on: #FF4A3D; --red-off: #4B2B2C; --red-glow: rgba(255, 74, 61, .55);
+  --yel-off: #4A3D22;
+  --sw-body: #2B3A45; --sw-edge: #0B1116; --sw-cap: #5F7282;
+  --shade: rgba(0, 0, 0, .35);
+  --f-display: 'Chakra Petch', 'Bahnschrift', 'Segoe UI', system-ui, sans-serif;
+  --f-body: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --f-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --t-xs: .75rem; --t-sm: .8125rem; --t-base: .9375rem; --t-md: 1.0625rem; --t-lg: 1.375rem; --t-xl: 1.875rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0C1116; --surface: #131A21; --surface-2: #19222B; --ink: #E3EAF0; --muted: #8C9BA9; --line: #26313C;
+    --led: #FFB224; --led-ink: #241500; --led-edge: #FFC65A; --led-glow: rgba(255, 178, 36, .4);
+    --amber-ink: #FFB84D; --pad: #1C2630; --pad-ink: #66788A;
+    --ok: #4ADE80; --ok-bg: #0F2A1A; --err: #FF7B7B; --err-bg: #341518; --warn-bg: #2E2411;
+    --code-bg: #0E141A;
+    --syn-reg: #FFB84D; --syn-bit: #4FD1C5; --syn-num: #93A5FF; --syn-kw: #E39BF0; --syn-com: #6E7F8E;
+    --pcb: #0A1015; --pcb-dot: #1B2730;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0C1116; --surface: #131A21; --surface-2: #19222B; --ink: #E3EAF0; --muted: #8C9BA9; --line: #26313C;
+  --led: #FFB224; --led-ink: #241500; --led-edge: #FFC65A; --led-glow: rgba(255, 178, 36, .4);
+  --amber-ink: #FFB84D; --pad: #1C2630; --pad-ink: #66788A;
+  --ok: #4ADE80; --ok-bg: #0F2A1A; --err: #FF7B7B; --err-bg: #341518; --warn-bg: #2E2411;
+  --code-bg: #0E141A;
+  --syn-reg: #FFB84D; --syn-bit: #4FD1C5; --syn-num: #93A5FF; --syn-kw: #E39BF0; --syn-com: #6E7F8E;
+  --pcb: #0A1015; --pcb-dot: #1B2730;
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 var(--t-base)/1.55 var(--f-body); }
+::selection { background: var(--led); color: var(--led-ink); }
+code, kbd, pre, textarea, select { font-variant-ligatures: none; }
+code { font-family: var(--f-mono); font-size: .9em; background: var(--surface-2); border: 1px solid var(--line); border-radius: 4px; padding: 0 .28em; white-space: nowrap; }
+h1, h2, h3 { font-family: var(--f-display); font-weight: 600; line-height: 1.15; margin: 0; text-wrap: balance; }
+h1 { font-size: var(--t-xl); }
+h2 { font-size: var(--t-lg); }
+p { margin: 0; }
+b { font-weight: 600; }
+:focus-visible { outline: 2px solid var(--led-edge); outline-offset: 2px; }
+.eyebrow { font: 600 var(--t-xs)/1 var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--amber-ink); }
+.lead { color: var(--muted); max-width: 62ch; }
+.wrap { width: 100%; max-width: 1260px; margin-inline: auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+/* ---------- consolebalk ---------- */
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 8; background: var(--surface); border-bottom: 1px solid var(--line); }
+.bar-in { display: flex; align-items: center; gap: .5rem 1.5rem; flex-wrap: wrap; padding-block: .5rem; }
+.brand { display: flex; align-items: center; gap: .65rem; color: var(--ink); text-decoration: none; }
+.brand-name { font: 700 1.2rem/1 var(--f-display); letter-spacing: .02em; }
+.brand-name span { color: var(--amber-ink); }
+.logo { display: grid; grid-template-columns: repeat(8, 5px); gap: 2px; }
+.logo i { height: 14px; border-radius: 1.5px; background: var(--pad); border: 1px solid var(--line); }
+.logo i.on { background: var(--led); border-color: var(--led-edge); box-shadow: 0 0 6px var(--led-glow); }
+.tabs { display: flex; gap: .2rem; margin-left: auto; }
+.tab { position: relative; font: 600 var(--t-sm)/1 var(--f-display); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); text-decoration: none; padding: .7rem .85rem; border-radius: 4px; }
+.tab:hover { color: var(--ink); background: var(--surface-2); }
+.tab[aria-current="page"] { color: var(--ink); }
+.tab[aria-current="page"]::after { content: ""; position: absolute; left: .85rem; right: .85rem; bottom: .25rem; height: 3px; border-radius: 2px; background: var(--led); box-shadow: 0 0 8px var(--led-glow); }
+.total { font: 500 var(--t-sm)/1 var(--f-mono); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.total b { color: var(--amber-ink); }
+@media (max-width: 680px) {
+  .tabs { order: 3; width: 100%; margin-left: 0; }
+  .tab { flex: 1; text-align: center; padding-inline: .3rem; }
+  .total { margin-left: auto; }
+}
+
+/* ---------- knoppen ---------- */
+.btn { appearance: none; display: inline-flex; align-items: center; gap: .55rem; font: 600 var(--t-sm)/1 var(--f-body); padding: .72rem 1rem; border-radius: 5px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; text-decoration: none; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.btn.primary:hover { box-shadow: 0 0 0 3px var(--led-glow); }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+.btn.ghost:hover { color: var(--ink); border-color: var(--line); }
+.btn[disabled] { opacity: .55; cursor: default; }
+kbd { font: 500 .68rem/1 var(--f-mono); padding: .18rem .32rem; border-radius: 3px; border: 1px solid currentColor; opacity: .7; }
+.link { background: none; border: 0; padding: 0; font: 500 var(--t-sm)/1.2 var(--f-body); color: var(--amber-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; letter-spacing: 0; text-transform: none; }
+.ed-bar { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+.kbd-hint { font-size: var(--t-xs); color: var(--muted); }
+
+/* ---------- missies ---------- */
+.mis { display: grid; grid-template-columns: 268px minmax(0, 1fr); gap: 2rem; padding-block: 1.75rem 3rem; align-items: start; }
+.rail { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 4.4rem); display: grid; gap: 1.3rem; max-height: calc(100vh - 5.5rem); overflow-y: auto; padding-right: .3rem; scrollbar-width: thin; }
+.rail-h { display: flex; gap: .6rem; align-items: flex-start; margin-bottom: .45rem; }
+.rail-k { font: 700 1.3rem/1 var(--f-display); color: var(--amber-ink); width: 1.3rem; flex: none; }
+.rail-h b { display: block; font: 600 var(--t-sm)/1.25 var(--f-display); letter-spacing: .05em; text-transform: uppercase; }
+.rail-h small { display: block; color: var(--muted); font-size: var(--t-xs); margin-top: .1rem; }
+.rail-list { display: grid; gap: 1px; }
+.mbtn { display: grid; grid-template-columns: 2.3rem minmax(0, 1fr) auto; align-items: center; gap: .55rem; width: 100%; text-align: left; padding: .45rem .5rem; border: 1px solid transparent; border-radius: 5px; background: transparent; color: var(--ink); font: 500 var(--t-sm)/1.25 var(--f-body); cursor: pointer; }
+.mbtn:hover { background: var(--surface); }
+.mbtn[aria-current="true"] { background: var(--surface); border-color: var(--line); }
+.mcode { font: 600 var(--t-xs)/1 var(--f-mono); padding: .32rem 0; border-radius: 3px; background: var(--pad); color: var(--muted); text-align: center; }
+.mbtn.done .mcode { color: var(--ink); }
+.mbtn[aria-current="true"] .mcode { background: var(--led); color: var(--led-ink); box-shadow: 0 0 8px var(--led-glow); }
+.mst { font-size: .68rem; letter-spacing: 1px; white-space: nowrap; }
+.s-on { color: var(--amber-ink); }
+.s-off { color: var(--line); }
+.hard { font: 500 .62rem/1 var(--f-mono); color: var(--amber-ink); font-style: normal; border: 1px solid currentColor; border-radius: 3px; padding: .1rem .25rem; margin-left: .3rem; white-space: nowrap; vertical-align: 1px; }
+@media (max-width: 920px) {
+  .mis { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; padding-top: 1rem; }
+  .rail { position: static; max-height: none; display: flex; gap: .35rem; overflow-x: auto; padding-bottom: .4rem; }
+  .rail-sec, .rail-list { display: contents; }
+  .rail-h { display: none; }
+  .mbtn { flex: none; width: auto; grid-template-columns: auto; justify-items: center; gap: .3rem; padding: .45rem .5rem; background: var(--surface); border-color: var(--line); }
+  .mbtn .mt { display: none; }
+  .mcode { padding-inline: .35rem; }
+}
+.bench { display: grid; gap: 1.6rem; min-width: 0; }
+.mhead { display: grid; gap: .6rem; max-width: 72ch; }
+.story { font-size: var(--t-md); line-height: 1.6; }
+.ref { font: 500 var(--t-xs)/1.4 var(--f-mono); color: var(--muted); }
+.mstate { display: grid; gap: 1rem; }
+.sec-h { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: .5rem; font: 600 var(--t-xs)/1 var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.regs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: .75rem; }
+
+/* ---------- registerkaart (datasheet-stijl) ---------- */
+.reg { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: .7rem .8rem .7rem; min-width: 0; }
+.reg-top { display: flex; align-items: baseline; gap: .2rem .6rem; flex-wrap: wrap; }
+.reg-name { font: 600 1.02rem/1.2 var(--f-mono); }
+.reg-desc { flex: 1 1 9rem; min-width: 0; font-size: var(--t-xs); color: var(--muted); }
+.reg-addr { font: 500 .7rem/1.2 var(--f-mono); color: var(--muted); }
+.reg-grid { display: grid; grid-template-columns: 3.6rem repeat(8, minmax(0, 1fr)); gap: 3px; margin-top: .55rem; align-items: center; }
+.reg-grid > :nth-child(9n+6) { margin-left: 5px; }
+.lab { font: 600 .62rem/1.1 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.bi { font: 500 .72rem/1 var(--f-mono); text-align: center; color: var(--muted); }
+.bn { font: 500 .6rem/1.15 var(--f-mono); text-align: center; color: var(--muted); word-break: break-all; padding-bottom: 2px; }
+.pad { position: relative; min-width: 0; height: 2.15rem; padding: 0; display: grid; place-items: center; border-radius: 4px; font: 600 .95rem/1 var(--f-mono); background: var(--pad); color: var(--pad-ink); border: 1px solid var(--line); }
+.pad.on { background: var(--led); color: var(--led-ink); border-color: var(--led-edge); box-shadow: 0 0 10px -2px var(--led-glow); }
+button.pad { cursor: pointer; transition: background .12s, box-shadow .12s, border-color .12s; }
+button.pad:hover { border-color: var(--ink); }
+.pad.float { background: repeating-linear-gradient(135deg, var(--pad) 0 4px, var(--line) 4px 6px); color: var(--muted); }
+.pad.chg::after, .pad.bad::after, .pad.want::after { content: ""; position: absolute; left: 3px; right: 3px; bottom: -6px; height: 3px; border-radius: 2px; }
+.pad.chg::after { background: var(--ink); }
+.pad.bad { box-shadow: 0 0 0 2px var(--err); }
+.pad.bad::after { background: var(--err); }
+.pad.want { box-shadow: 0 0 0 2px var(--ok); }
+.pad.want::after { background: var(--ok); }
+.reg-val { display: flex; gap: .3rem 1.1rem; flex-wrap: wrap; margin-top: .6rem; font: 500 var(--t-sm)/1.3 var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.reg-val b { color: var(--ink); }
+.reg-note { font-size: var(--t-xs); color: var(--muted); margin-top: .4rem; }
+.cmp .reg-grid { grid-template-columns: 4.6rem repeat(8, minmax(0, 1fr)) 2.6rem; row-gap: 9px; }
+.cmp .reg-grid > :nth-child(9n+6) { margin-left: 0; }
+.cmp .reg-grid > :nth-child(10n+6) { margin-left: 5px; }
+.hx { font: 500 var(--t-xs)/1 var(--f-mono); color: var(--muted); text-align: right; }
+@media (max-width: 480px) {
+  .cmp .reg-grid { grid-template-columns: 3.9rem repeat(8, minmax(0, 1fr)); }
+  .cmp .hx { display: none; }
+}
+
+/* ---------- hardware ---------- */
+.board { display: flex; flex-wrap: wrap; gap: 1rem 1.8rem; padding: .95rem 1.1rem 1rem; border-radius: 8px; background-color: var(--pcb); background-image: radial-gradient(var(--pcb-dot) 1px, transparent 1.4px); background-size: 14px 14px; color: var(--pcb-ink); }
+.bd-label { font: 600 .64rem/1 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--pcb-muted); margin-bottom: .6rem; }
+.bd-row { display: flex; gap: .75rem; flex-wrap: wrap; }
+.led, .sw { display: grid; justify-items: center; gap: .22rem; font-family: var(--f-mono); }
+.lens { width: 20px; height: 20px; border-radius: 50%; background: var(--red-off); box-shadow: inset 0 -2px 0 var(--shade); transition: background .15s, box-shadow .15s; }
+.led.red.on .lens { background: var(--red-on); box-shadow: 0 0 14px 3px var(--red-glow); }
+.led.yel .lens { background: var(--yel-off); }
+.led.yel.on .lens { background: var(--led); box-shadow: 0 0 14px 3px var(--led-glow); }
+.ln { font-size: .7rem; font-weight: 600; color: var(--pcb-ink); }
+.lp { font-size: .62rem; color: var(--pcb-muted); }
+.sw { background: none; border: 0; padding: 0; color: inherit; font-family: var(--f-mono); }
+button.sw { cursor: pointer; }
+.cap { width: 26px; height: 24px; display: grid; place-items: center; border-radius: 5px; background: var(--sw-body); box-shadow: 0 3px 0 var(--sw-edge); transition: transform .08s, box-shadow .08s; }
+.cap::after { content: ""; width: 13px; height: 13px; border-radius: 50%; background: var(--sw-cap); }
+.sw.down .cap { transform: translateY(2px); box-shadow: 0 1px 0 var(--sw-edge); }
+.sw.down .cap::after { background: var(--led); }
+.board-cap { font-size: var(--t-xs); color: var(--muted); margin-top: .45rem; }
+
+/* ---------- editor ---------- */
+.editor { display: grid; gap: .6rem; }
+.frame { background: var(--code-bg); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.frame:focus-within { border-color: var(--led-edge); box-shadow: 0 0 0 3px var(--led-glow); }
+.frame textarea { display: block; width: 100%; min-height: 7.5rem; resize: vertical; border: 0; outline: none; background: transparent; color: var(--ink); font: 400 .95rem/1.6 var(--f-mono); padding: .8rem 1rem; tab-size: 2; }
+.frame textarea::placeholder { color: var(--muted); opacity: .8; }
+.fx { display: none; font: 600 .95rem/1.6 var(--f-mono); color: var(--syn-kw); padding-inline: 1rem; }
+.frame.cond .fx { display: block; }
+.frame.cond .fx-top { padding-top: .7rem; }
+.frame.cond .fx-bot { padding-bottom: .7rem; color: var(--muted); font-weight: 400; }
+.frame.cond textarea { min-height: 3.3rem; padding-block: .15rem; padding-left: 2.2rem; }
+.hintbox { display: grid; gap: .6rem; background: var(--surface); border: 1px dashed var(--led-edge); border-radius: 6px; padding: .85rem 1rem; }
+.hintbox .sec-h { margin: 0; }
+
+/* ---------- feedback ---------- */
+.fb { display: grid; gap: 1.1rem; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 1.1rem 1.2rem 1.2rem; min-width: 0; }
+.fb:empty { display: none; }
+.fb-head { display: flex; align-items: center; gap: .5rem .75rem; flex-wrap: wrap; }
+.pill { font: 700 .66rem/1 var(--f-mono); letter-spacing: .1em; text-transform: uppercase; padding: .38rem .5rem; border-radius: 3px; }
+.pill.ok { background: var(--ok-bg); color: var(--ok); }
+.pill.bad { background: var(--err-bg); color: var(--err); }
+.pill.warn { background: var(--warn-bg); color: var(--amber-ink); }
+.fb-stars { font-size: 1.15rem; letter-spacing: 2px; margin-left: auto; }
+.diff { margin: 0; padding-left: 1.1rem; display: grid; gap: .25rem; }
+.hints { display: grid; gap: .45rem; }
+.hints p { padding: .6rem .8rem; background: var(--surface-2); border-radius: 5px; }
+.warnline { font-size: var(--t-sm); color: var(--amber-ink); }
+.tests { display: flex; gap: .3rem; flex-wrap: wrap; align-items: center; }
+.tests .sec-h { margin: 0 .4rem 0 0; }
+.tchip { width: 1.55rem; height: 1.55rem; border-radius: 4px; display: grid; place-items: center; font: 700 .78rem/1 var(--f-mono); }
+.tchip.ok { background: var(--ok-bg); color: var(--ok); }
+.tchip.bad { background: var(--err-bg); color: var(--err); box-shadow: inset 0 0 0 1px var(--err); }
+.err-pre { margin: .5rem 0 0; padding: .7rem .9rem; background: var(--code-bg); border: 1px solid var(--line); border-radius: 5px; font: 400 .9rem/1.5 var(--f-mono); overflow-x: auto; }
+.err-pre .caret { color: var(--err); font-weight: 700; }
+.ctab-wrap { overflow-x: auto; }
+.ctab { border-collapse: collapse; font-size: var(--t-sm); min-width: 100%; }
+.ctab th { text-align: left; font: 600 .62rem/1 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: .4rem .7rem .5rem 0; border-bottom: 1px solid var(--line); }
+.ctab td { padding: .4rem .7rem .4rem 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ctab .mono { font-family: var(--f-mono); }
+.ctab tr.bad td { color: var(--err); }
+.ctab td.ok { color: var(--ok); font-weight: 700; }
+
+/* ---------- uitrekenspoor (≡) ---------- */
+.trace { list-style: none; margin: 0; padding: 0; display: grid; gap: .55rem; }
+.trace li { padding: .6rem .85rem; background: var(--code-bg); border: 1px solid var(--line); border-radius: 5px; overflow-x: auto; font: 400 .88rem/1.6 var(--f-mono); }
+.tr-src { font-weight: 600; white-space: pre; }
+.tr-eq { white-space: pre; color: var(--muted); }
+.tr-eq .eqv { color: var(--amber-ink); margin-right: .6rem; }
+.tr-eq.last { color: var(--ink); }
+.tr-eq.last .c-num { font-weight: 700; }
+.tr-verdict, .tr-note { font: 400 var(--t-sm)/1.45 var(--f-body); margin-top: .35rem; }
+.tr-verdict b { font-family: var(--f-mono); }
+.tr-verdict.waar b { color: var(--ok); }
+.tr-verdict.onwaar b { color: var(--err); }
+.tr-note { color: var(--amber-ink); }
+pre.code { margin: 0; padding: .85rem 1rem; background: var(--code-bg); border: 1px solid var(--line); border-radius: 6px; overflow-x: auto; font: 400 1rem/1.6 var(--f-mono); }
+.c-reg { color: var(--syn-reg); font-weight: 600; }
+.c-bit { color: var(--syn-bit); }
+.c-num { color: var(--syn-num); }
+.c-kw { color: var(--syn-kw); font-weight: 600; }
+.c-com { color: var(--syn-com); font-style: italic; }
+
+/* ---------- spiekbriefje ---------- */
+.cheat { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 0 1.1rem; }
+.cheat summary { cursor: pointer; padding: .85rem 0; font: 600 var(--t-sm)/1 var(--f-display); letter-spacing: .08em; text-transform: uppercase; }
+.cheat-grid { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .4rem 1.2rem; margin: 0; padding-bottom: 1.1rem; font-size: var(--t-sm); }
+.cheat-grid dt { color: var(--muted); }
+.cheat-grid dd { margin: 0; font-family: var(--f-mono); overflow-x: auto; white-space: pre; }
+.cheat-grid dd.txt { font-family: var(--f-body); white-space: normal; }
+
+/* ---------- voorspel ---------- */
+.pv { display: grid; gap: 1.25rem; padding-block: 1.75rem 3rem; max-width: 1020px; }
+.pv-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem 2rem; flex-wrap: wrap; }
+.pv-top .lead { margin-top: .5rem; }
+.pv-stats { display: flex; gap: .45rem; flex-wrap: wrap; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: .5rem .75rem .45rem; min-width: 4.9rem; }
+.stat span { display: block; font: 600 .6rem/1 var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.stat b { display: block; font: 600 1.35rem/1.35 var(--f-display); font-variant-numeric: tabular-nums; }
+.stat.hot b { color: var(--amber-ink); }
+.pv-card { display: grid; gap: 1.2rem; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 1.2rem; min-width: 0; }
+.pv-card .reg { background: var(--surface-2); }
+.pv-prompt { font: 600 var(--t-lg)/1.25 var(--f-display); }
+.pv-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem 1.25rem; }
+.pv-note { font-size: var(--t-sm); color: var(--amber-ink); margin-top: .5rem; }
+.pv-ans { display: grid; gap: .75rem; }
+@media (max-width: 760px) { .pv-grid { grid-template-columns: minmax(0, 1fr); } }
+.tf { display: flex; gap: .6rem; flex-wrap: wrap; }
+.tf .btn { flex: 1 1 8rem; justify-content: center; font-size: var(--t-md); padding: .95rem; }
+.tf .btn.is-ok { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); opacity: 1; }
+.tf .btn.is-bad { background: var(--err-bg); color: var(--err); border-color: var(--err); opacity: 1; }
+.endcard { display: grid; gap: .8rem; justify-items: start; }
+.endcard .big { font: 700 3rem/1 var(--f-display); color: var(--amber-ink); font-variant-numeric: tabular-nums; }
+
+/* ---------- lab ---------- */
+.labv { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 2rem; padding-block: 1.75rem 3rem; align-items: start; }
+.lab-l, .lab-r { display: grid; gap: 1rem; min-width: 0; }
+.lab-r .regs { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1180px) { .lab-r .regs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 920px) { .labv { grid-template-columns: minmax(0, 1fr); } }
+#lab-code { min-height: 15rem; }
+.field { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; font-size: var(--t-sm); color: var(--muted); }
+select { font: 500 var(--t-sm)/1.2 var(--f-body); padding: .5rem .6rem; border-radius: 5px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); max-width: 100%; }
+.chk { display: inline-flex; gap: .45rem; align-items: center; font-size: var(--t-sm); color: var(--muted); cursor: pointer; }
+.chk input { accent-color: var(--led-edge); width: 1rem; height: 1rem; }
+
+.foot { border-top: 1px solid var(--line); color: var(--muted); font-size: var(--t-xs); }
+.foot .wrap { padding-block: 1.2rem 2rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
+</style>
+
+<header class="bar">
+  <div class="wrap bar-in">
+    <a class="brand" href="#missies" aria-label="Bitlab 328P, naar de missies">
+      <span class="logo" aria-hidden="true"><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i></span>
+      <span class="brand-name">Bitlab <span>328P</span></span>
+    </a>
+    <nav class="tabs" aria-label="Modus">
+      <a class="tab" href="#missies">Missies</a>
+      <a class="tab" href="#voorspel">Voorspel</a>
+      <a class="tab" href="#lab">Lab</a>
+    </nav>
+    <div class="total" id="total" title="Verdiende sterren in de missies"></div>
+  </div>
+</header>
+
+<main>
+  <!-- ================= MISSIES ================= -->
+  <section id="v-missies">
+    <div class="wrap mis">
+      <nav id="rail" class="rail" aria-label="Missies"></nav>
+      <article class="bench">
+        <header class="mhead">
+          <p class="eyebrow" id="m-eyebrow"></p>
+          <h1 id="m-title"></h1>
+          <p class="story" id="m-story"></p>
+          <p class="ref" id="m-ref"></p>
+        </header>
+
+        <div class="mstate">
+          <div>
+            <div class="sec-h"><span>Beginstand</span><button type="button" class="link" data-act="m-reroll">Andere beginwaarde</button></div>
+            <div id="m-regs" class="regs"></div>
+          </div>
+          <div id="m-boardwrap" hidden>
+            <div class="sec-h"><span id="m-board-label">Hardware</span></div>
+            <div id="m-board"></div>
+          </div>
+        </div>
+
+        <div class="editor">
+          <div class="sec-h"><label for="code">Jouw code</label></div>
+          <div id="m-frame" class="frame">
+            <div class="fx fx-top" aria-hidden="true">if (</div>
+            <textarea id="code" rows="5" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"></textarea>
+            <div class="fx fx-bot" aria-hidden="true">) { … }</div>
+          </div>
+          <div class="ed-bar">
+            <button type="button" class="btn primary" data-act="m-run">Uitvoeren <kbd>Ctrl ↵</kbd></button>
+            <button type="button" class="btn" data-act="m-hint">Hint</button>
+            <button type="button" class="btn ghost" data-act="m-sol" id="m-solbtn">Oplossing tonen</button>
+          </div>
+          <div id="m-hint" class="hintbox" hidden></div>
+        </div>
+
+        <div id="m-fb" class="fb" aria-live="polite"></div>
+
+        <details class="cheat">
+          <summary>Spiekbriefje</summary>
+          <dl class="cheat-grid">
+            <dt>Bit zetten</dt><dd>REG |= (1 &lt;&lt; n);</dd>
+            <dt>Bit wissen</dt><dd>REG &amp;= ~(1 &lt;&lt; n);</dd>
+            <dt>Bit omklappen</dt><dd>REG ^= (1 &lt;&lt; n);</dd>
+            <dt>Bit is 1?</dt><dd>if (REG &amp; (1 &lt;&lt; n))</dd>
+            <dt>Bit is 0?</dt><dd>if ((REG &amp; (1 &lt;&lt; n)) == 0)</dd>
+            <dt>Meer bits</dt><dd>(1 &lt;&lt; a) | (1 &lt;&lt; b)</dd>
+            <dt>DDRx</dt><dd class="txt">1 = uitgang, 0 = ingang (na reset alles 0)</dd>
+            <dt>PORTx</dt><dd class="txt">uitgang: 1 = hoog, 0 = laag · ingang: 1 = pull-up aan</dd>
+            <dt>PINx</dt><dd class="txt">lees de pinnen · een 1 schrijven klapt het PORTx-bit om</dd>
+            <dt>Prioriteit</dt><dd class="txt">~ gaat vóór &lt;&lt;, en == gaat vóór &amp;. Zet bij twijfel haakjes.</dd>
+          </dl>
+        </details>
+      </article>
+    </div>
+  </section>
+
+  <!-- ================= VOORSPEL ================= -->
+  <section id="v-voorspel" hidden>
+    <div class="wrap pv">
+      <div class="pv-top">
+        <div>
+          <p class="eyebrow">Voorspel</p>
+          <h1>Wat doet deze regel?</h1>
+          <p class="lead">Lees de code en klik de bits van het resultaat aan. Tien vragen per ronde, en ze worden steeds lastiger. Elke goede vraag op rij levert extra punten op.</p>
+        </div>
+        <div class="pv-stats">
+          <div class="stat"><span>Vraag</span><b id="p-q">1/10</b></div>
+          <div class="stat"><span>Score</span><b id="p-score">0</b></div>
+          <div class="stat hot"><span>Reeks</span><b id="p-streak">0</b></div>
+          <div class="stat"><span>Record</span><b id="p-best">0</b></div>
+        </div>
+      </div>
+      <div class="pv-card" id="p-card"></div>
+      <div id="p-fb" class="fb" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- ================= LAB ================= -->
+  <section id="v-lab" hidden>
+    <div class="wrap labv">
+      <div class="lab-l">
+        <div>
+          <p class="eyebrow">Lab</p>
+          <h1>Probeer je eigen code</h1>
+          <p class="lead" style="margin-top:.5rem">Bitlab voert je code één keer uit en laat per regel zien hoe de waarde ontstaat. Klik bits aan om een register met de hand te veranderen. De variabelen <code>x</code> en <code>y</code> (uint8_t) bestaan al; eigen variabelen declareer je zelf.</p>
+        </div>
+        <div class="field"><label for="lab-ex">Voorbeeld laden</label><select id="lab-ex"></select></div>
+        <div class="frame"><textarea id="lab-code" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" aria-label="Code voor het lab"></textarea></div>
+        <div class="ed-bar">
+          <button type="button" class="btn primary" data-act="lab-run">Uitvoeren <kbd>Ctrl ↵</kbd></button>
+          <button type="button" class="btn" data-act="lab-reset">Reset registers</button>
+          <label class="chk"><input type="checkbox" id="lab-loop" checked> Opnieuw uitvoeren als je een knop indrukt, zoals in while(1)</label>
+        </div>
+        <div id="lab-out" aria-live="polite"></div>
+      </div>
+      <div class="lab-r">
+        <div><div class="sec-h"><span>Hardware</span><span>klik op de knoppen</span></div><div id="lab-board"></div></div>
+        <div><div class="sec-h"><span>Registers en variabelen</span></div><div id="lab-regs" class="regs"></div></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">Oefenstof uit de MIC2 Study guide (week 1 en 2), Presentatie 1 (bitwise en shift), Presentatie 2 (GPIO) en Tallenstelsels. Registernamen en adressen volgen de ATmega328P-datasheet. Je voortgang blijft alleen in deze browser bewaard.</div>
+</footer>
+
+<script id="engine">
+'use strict';
+/* =====================================================================
+   ENGINE: een kleine C-interpreter voor registeropdrachten (geen DOM)
+   ===================================================================== */
+class CErr extends Error { constructor(msg, pos) { super(msg); this.pos = pos == null ? null : pos; } }
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const C = s => '<code>' + esc(s) + '</code>';
+const rnd = n => Math.floor(Math.random() * n);
+const R = () => rnd(256);
+const pick = a => a[rnd(a.length)];
+const setb = (v, n, on) => (on ? v | (1 << n) : v & ~(1 << n)) & 0xFF;
+const bin8 = v => (v & 0xFF).toString(2).padStart(8, '0');
+const hex2 = v => (v & 0xFF).toString(16).toUpperCase().padStart(2, '0');
+const BITS = [7, 6, 5, 4, 3, 2, 1, 0];
+
+/* ---- ATmega328P: poorten, registers, bitnamen ---- */
+const PORT_PINS = { B: 8, C: 7, D: 8 };
+const ADDR = { PINB: '0x03 (0x23)', DDRB: '0x04 (0x24)', PORTB: '0x05 (0x25)', PINC: '0x06 (0x26)', DDRC: '0x07 (0x27)', PORTC: '0x08 (0x28)', PIND: '0x09 (0x29)', DDRD: '0x0A (0x2A)', PORTD: '0x0B (0x2B)' };
+const REG = {}, CONST = {};
+for (const p of 'BCD') {
+  for (const k of ['PIN', 'DDR', 'PORT']) {
+    const pre = k === 'DDR' ? 'DD' + p : k + p;
+    const desc = k === 'PIN' ? `Port ${p} Input Pins Address` : k === 'DDR' ? `Port ${p} Data Direction Register` : `Port ${p} Data Register`;
+    const bits = [];
+    for (let n = 0; n < 8; n++) bits.push(n < PORT_PINS[p] ? pre + n : '–');
+    REG[k + p] = { name: k + p, port: p, kind: k, addr: ADDR[k + p], desc, bits, mask: (1 << PORT_PINS[p]) - 1 };
+    for (let n = 0; n < PORT_PINS[p]; n++) CONST[pre + n] = n;
+  }
+  for (let n = 0; n < PORT_PINS[p]; n++) CONST['P' + p + n] = n;
+}
+
+/* ---- C-types (AVR: int is 16 bit) ---- */
+const TYPES = {
+  'uint8_t': [8, 0], 'unsigned char': [8, 0], 'char': [8, 1], 'signed char': [8, 1], 'int8_t': [8, 1], 'bool': [8, 0], '_Bool': [8, 0],
+  'int': [16, 1], 'signed int': [16, 1], 'signed': [16, 1], 'short': [16, 1], 'short int': [16, 1], 'int16_t': [16, 1],
+  'unsigned': [16, 0], 'unsigned int': [16, 0], 'unsigned short': [16, 0], 'uint16_t': [16, 0],
+  'long': [32, 1], 'long int': [32, 1], 'int32_t': [32, 1], 'unsigned long': [32, 0], 'uint32_t': [32, 0]
+};
+const TYPE_WORDS = new Set(['unsigned', 'signed', 'char', 'short', 'int', 'long', 'uint8_t', 'int8_t', 'uint16_t', 'int16_t', 'uint32_t', 'int32_t', 'bool', '_Bool', 'volatile', 'const', 'static', 'register']);
+function wrapT(v, type) {
+  const [bits, signed] = TYPES[type];
+  if (bits === 32) return signed ? (v | 0) : (v >>> 0);
+  const m = 1 << bits;
+  let r = v & (m - 1);
+  if (signed && r >= m / 2) r -= m;
+  return r;
+}
+function fmtVal(v) {
+  if (v >= -256 && v <= 0xFF) return '0b' + bin8(v);
+  if (v >= 0 && v <= 0xFFFF) return '0x' + v.toString(16).toUpperCase().padStart(4, '0');
+  return String(v);
+}
+
+/* ---- toestand ---- */
+function mkState(regs = {}, vars = {}) {
+  const s = { regs: {}, vars: {} };
+  for (const r in REG) s.regs[r] = (regs[r] || 0) & REG[r].mask;
+  for (const k in vars) s.vars[k] = { type: vars[k][0], v: wrapT(vars[k][1], vars[k][0]) };
+  return s;
+}
+function valOf(s, n) { return n in REG ? s.regs[n] : (s.vars[n] ? s.vars[n].v : 0); }
+
+function lev(a, b) {
+  const d = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = d[0]; d[0] = i;
+    for (let j = 1; j <= b.length; j++) { const t = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = t; }
+  }
+  return d[b.length];
+}
+function unknownName(name, m, pos) {
+  const cands = [...Object.keys(REG), ...Object.keys(CONST), ...Object.keys(m.vars)];
+  const up = name.toUpperCase();
+  let tip = '';
+  if (cands.includes(up)) tip = ` C is hoofdlettergevoelig: bedoel je ${up}?`;
+  else {
+    let best = null, bd = 3;
+    for (const c of cands) { const d = lev(up, c.toUpperCase()); if (d < bd) { bd = d; best = c; } }
+    if (best) tip = ` Bedoel je ${best}?`;
+  }
+  return new CErr(`De naam '${name}' bestaat niet.${tip}`, pos);
+}
+
+class Machine {
+  constructor(state, opts = {}) {
+    this.regs = {};
+    for (const r in REG) this.regs[r] = (state.regs && state.regs[r]) || 0;
+    this.vars = {};
+    for (const k in (state.vars || {})) this.vars[k] = { ...state.vars[k] };
+    this.fixed = new Set(opts.fixed || []);
+    this.hw = !!opts.hw;
+    this.ext = opts.ext || {};
+  }
+  pin(p) {
+    const ddr = this.regs['DDR' + p], port = this.regs['PORT' + p];
+    let v = 0, floating = 0;
+    for (let n = 0; n < PORT_PINS[p]; n++) {
+      let b;
+      if ((ddr >> n) & 1) b = (port >> n) & 1;
+      else {
+        const e = this.ext[p + n];
+        if (e === 0) b = 0;
+        else if (e === 1 || ((port >> n) & 1)) b = 1;
+        else { b = 0; floating |= 1 << n; }
+      }
+      v |= b << n;
+    }
+    return { v, floating };
+  }
+  read(name, pos) {
+    const r = REG[name];
+    if (r) return (r.kind === 'PIN' && this.hw) ? this.pin(r.port).v : this.regs[name];
+    if (name in this.vars) return this.vars[name].v;
+    if (name in CONST) return CONST[name];
+    throw unknownName(name, this, pos);
+  }
+  write(name, val, pos) {
+    const r = REG[name];
+    if (r) {
+      if (r.kind === 'PIN') this.regs['PORT' + r.port] ^= (val & r.mask);
+      else this.regs[name] = val & r.mask;
+      return;
+    }
+    if (name in this.vars) { this.vars[name].v = wrapT(val, this.vars[name].type); return; }
+    if (name in CONST) throw new CErr(`${name} is een vast bitnummer (${CONST[name]}), geen register. Daar kun je niets in opslaan.`, pos);
+    throw unknownName(name, this, pos);
+  }
+  declare(name, type, pos) {
+    if (name in REG || name in CONST) throw new CErr(`'${name}' is al de naam van een register of bit. Kies een andere naam.`, pos);
+    if (this.fixed.has(name)) throw new CErr(`'${name}' bestaat al in deze missie. Gebruik hem zonder hem opnieuw te declareren.`, pos);
+    this.vars[name] = { type, v: 0 };
+  }
+  snap() {
+    const regs = { ...this.regs };
+    if (this.hw) for (const p of 'BCD') regs['PIN' + p] = this.pin(p).v;
+    const vars = {};
+    for (const k in this.vars) vars[k] = { ...this.vars[k] };
+    return { regs, vars };
+  }
+}
+
+/* ---- tokenizer ---- */
+const OPS = ['<<=', '>>=', '<<', '>>', '<=', '>=', '==', '!=', '&&', '||', '|=', '&=', '^=', '+=', '-=', '*=', '/=', '%=', '++', '--', '|', '&', '^', '~', '!', '=', '<', '>', '+', '-', '*', '/', '%', '(', ')', '{', '}', ';', ','];
+function tokenize(src, macros = {}) {
+  const toks = []; toks.warnings = [];
+  let i = 0;
+  while (i < src.length) {
+    const c = src[i];
+    if (/\s/.test(c)) { i++; continue; }
+    if (c === '/' && src[i + 1] === '/') { while (i < src.length && src[i] !== '\n') i++; continue; }
+    if (c === '/' && src[i + 1] === '*') { const j = src.indexOf('*/', i + 2); i = j < 0 ? src.length : j + 2; continue; }
+    if (c === '#') {
+      let j = src.indexOf('\n', i); if (j < 0) j = src.length;
+      const line = src.slice(i, j).replace(/\/\/.*$/, '');
+      const m = line.match(/^#\s*define\s+([A-Za-z_]\w*)(\(?)\s*(.*)$/);
+      if (m && !m[2]) { const sub = tokenize(m[3], macros); sub.pop(); macros[m[1]] = sub; }
+      i = j; continue;
+    }
+    if (/[0-9]/.test(c)) {
+      const m = /^(0[xX][0-9a-fA-F]+|0[bB][01]+|[0-9]+)([uUlL]*)/.exec(src.slice(i));
+      const raw = m[0], body = m[1];
+      if (/[\w.]/.test(src[i + raw.length] || '')) throw new CErr(`'${src.slice(i).match(/^[\w.]+/)[0]}' is geen geldig getal.`, i);
+      let v;
+      if (/^0[xX]/.test(body)) v = parseInt(body.slice(2), 16);
+      else if (/^0[bB]/.test(body)) v = parseInt(body.slice(2), 2);
+      else if (body.length > 1 && body[0] === '0') {
+        if (/[89]/.test(body)) throw new CErr(`${body} begint met een 0, dus leest C het als octaal getal. Daarin bestaan alleen de cijfers 0 t/m 7.`, i);
+        v = parseInt(body, 8);
+        toks.warnings.push(`${body} begint met een 0 en is in C daarom octaal: ${body} = ${v}. Bedoel je binair? Schrijf dan 0b${body.replace(/^0+/, '') || '0'}.`);
+      } else v = parseInt(body, 10);
+      toks.push({ t: 'num', v, raw, pos: i });
+      i += raw.length; continue;
+    }
+    if (/[A-Za-z_]/.test(c)) {
+      const name = /^[A-Za-z_]\w*/.exec(src.slice(i))[0];
+      if (macros[name]) toks.push(...macros[name].map(t => ({ ...t, pos: i })));
+      else toks.push({ t: 'id', v: name, pos: i });
+      i += name.length; continue;
+    }
+    const op = OPS.find(o => src.startsWith(o, i));
+    if (op) { toks.push({ t: 'op', v: op, pos: i }); i += op.length; continue; }
+    throw new CErr(`Het teken '${c}' hoort hier niet in C.`, i);
+  }
+  toks.push({ t: 'eof', pos: src.length });
+  return toks;
+}
+
+/* ---- parser ---- */
+const BIN_PREC = { '||': 3, '&&': 4, '|': 5, '^': 6, '&': 7, '==': 8, '!=': 8, '<': 9, '>': 9, '<=': 9, '>=': 9, '<<': 10, '>>': 10, '+': 11, '-': 11, '*': 12, '/': 12, '%': 12 };
+const ASG_OPS = new Set(['=', '|=', '&=', '^=', '<<=', '>>=', '+=', '-=', '*=', '/=', '%=']);
+class Parser {
+  constructor(toks) { this.t = toks; this.i = 0; this.warnings = [...(toks.warnings || [])]; }
+  peek(k = 0) { return this.t[Math.min(this.i + k, this.t.length - 1)]; }
+  next() { const t = this.peek(); if (this.i < this.t.length - 1) this.i++; return t; }
+  isOp(v, k = 0) { const t = this.peek(k); return t.t === 'op' && t.v === v; }
+  isId(v, k = 0) { const t = this.peek(k); return t.t === 'id' && t.v === v; }
+  expectOp(v, msg) { if (!this.isOp(v)) throw new CErr(msg || `Hier verwacht ik '${v}'.`, this.peek().pos); return this.next(); }
+  program() { const body = []; while (this.peek().t !== 'eof') body.push(this.statement()); return { t: 'block', body }; }
+  statement() {
+    const tk = this.peek();
+    if (tk.t === 'op' && tk.v === '{') {
+      this.next(); const body = [];
+      while (!this.isOp('}')) { if (this.peek().t === 'eof') throw new CErr("Er ontbreekt een '}' om dit blok te sluiten.", tk.pos); body.push(this.statement()); }
+      this.next(); return { t: 'block', body };
+    }
+    if (tk.t === 'op' && tk.v === ';') { this.next(); return { t: 'empty' }; }
+    if (tk.t === 'id') {
+      if (tk.v === 'if') {
+        this.next();
+        this.expectOp('(', 'Na if komt de conditie tussen haakjes: if ( ... ).');
+        const cond = this.expr();
+        this.expectOp(')', "Er ontbreekt een ')' na de conditie van de if.");
+        if (this.peek().t === 'eof') throw new CErr('Na if ( ... ) hoort een opdracht of een blok { ... }.', this.peek().pos);
+        const then = this.statement();
+        let els = null;
+        if (this.isId('else')) { this.next(); els = this.statement(); }
+        return { t: 'if', cond, then, els };
+      }
+      if (tk.v === 'else') throw new CErr('Deze else hoort bij geen enkele if.', tk.pos);
+      if (['while', 'for', 'do', 'switch'].includes(tk.v)) throw new CErr(`Bitlab voert geen ${tk.v}-lus uit. Schrijf de opdrachten die één keer moeten gebeuren.`, tk.pos);
+      if (['return', 'break', 'continue', 'void'].includes(tk.v)) throw new CErr(`'${tk.v}' kan Bitlab niet uitvoeren. Schrijf alleen de opdrachten zelf, zonder functie eromheen.`, tk.pos);
+      if (TYPE_WORDS.has(tk.v)) return this.decl();
+    }
+    const e = this.expr();
+    this.endStmt();
+    return { t: 'expr', e };
+  }
+  endStmt() {
+    if (this.isOp(';')) { this.next(); return; }
+    if (this.peek().t === 'eof') { this.warnings.push('In C eindigt elke opdracht met een puntkomma. Die heeft Bitlab nu zelf aangevuld.'); return; }
+    throw new CErr("Hier verwacht ik een ';' aan het eind van de opdracht.", this.peek().pos);
+  }
+  typeName() {
+    const start = this.peek().pos, words = [];
+    while (this.peek().t === 'id' && TYPE_WORDS.has(this.peek().v)) words.push(this.next().v);
+    const w = words.filter(x => !['volatile', 'const', 'static', 'register'].includes(x));
+    let type = w.join(' ');
+    if (!(type in TYPES)) {
+      if (w.includes('char')) type = w.includes('unsigned') ? 'unsigned char' : 'char';
+      else if (w.includes('long')) type = w.includes('unsigned') ? 'unsigned long' : 'long';
+      else if (w.includes('int') || w.includes('short')) type = w.includes('unsigned') ? 'unsigned int' : 'int';
+    }
+    if (!(type in TYPES)) throw new CErr(`Het type '${words.join(' ')}' kent Bitlab niet. Gebruik bijvoorbeeld uint8_t of unsigned char.`, start);
+    return type;
+  }
+  decl() {
+    const type = this.typeName(), items = [];
+    do {
+      const nt = this.next();
+      if (nt.t !== 'id') throw new CErr('Hier verwacht ik de naam van de variabele.', nt.pos);
+      let init = null;
+      if (this.isOp('=')) { this.next(); init = this.assign(); }
+      items.push({ name: nt.v, pos: nt.pos, init });
+    } while (this.isOp(',') && this.next());
+    this.endStmt();
+    return { t: 'decl', type, items };
+  }
+  expr() { return this.assign(); }
+  assign() {
+    const left = this.binary(1);
+    const tk = this.peek();
+    if (tk.t === 'op' && ASG_OPS.has(tk.v)) {
+      this.next();
+      if (left.t !== 'id') throw new CErr(`Links van ${tk.v} moet een register of variabele staan.`, tk.pos);
+      const e = this.assign();
+      return { t: 'asg', op: tk.v, target: left.name, e, pos: tk.pos, tpos: left.pos };
+    }
+    return left;
+  }
+  binary(min) {
+    let l = this.unary();
+    for (;;) {
+      const tk = this.peek();
+      if (tk.t !== 'op') break;
+      const p = BIN_PREC[tk.v];
+      if (!p || p < min) break;
+      this.next();
+      const r = this.binary(p + 1);
+      l = { t: 'bin', op: tk.v, l, r, pos: tk.pos };
+    }
+    return l;
+  }
+  unary() {
+    const tk = this.peek();
+    if (tk.t === 'op' && ['~', '!', '-', '+'].includes(tk.v)) { this.next(); return { t: 'un', op: tk.v, e: this.unary(), pos: tk.pos }; }
+    if (tk.t === 'op' && (tk.v === '++' || tk.v === '--')) {
+      this.next(); const e = this.unary();
+      if (e.t !== 'id') throw new CErr(`${tk.v} werkt alleen op een variabele.`, tk.pos);
+      return { t: 'inc', op: tk.v, pre: true, target: e.name, pos: tk.pos };
+    }
+    if (tk.t === 'op' && tk.v === '(' && this.peek(1).t === 'id' && TYPE_WORDS.has(this.peek(1).v)) {
+      this.next(); const type = this.typeName();
+      this.expectOp(')', "Er ontbreekt een ')' na het type.");
+      return { t: 'cast', type, e: this.unary(), pos: tk.pos };
+    }
+    let e = this.primary();
+    while (this.isOp('++') || this.isOp('--')) {
+      const o = this.next();
+      if (e.t !== 'id') throw new CErr(`${o.v} werkt alleen op een variabele.`, o.pos);
+      e = { t: 'inc', op: o.v, pre: false, target: e.name, pos: o.pos };
+    }
+    return e;
+  }
+  primary() {
+    const tk = this.next();
+    if (tk.t === 'num') return { t: 'num', v: tk.v, raw: tk.raw, fmt: 'raw', pos: tk.pos };
+    if (tk.t === 'id') {
+      if (TYPE_WORDS.has(tk.v) || tk.v === 'if' || tk.v === 'else') throw new CErr(`'${tk.v}' kan hier niet staan.`, tk.pos);
+      if (this.isOp('(')) {
+        this.next(); const args = [];
+        if (!this.isOp(')')) { do { args.push(this.assign()); } while (this.isOp(',') && this.next()); }
+        this.expectOp(')', `Er ontbreekt een ')' na de argumenten van ${tk.v}().`);
+        return { t: 'call', name: tk.v, args, pos: tk.pos };
+      }
+      return { t: 'id', name: tk.v, pos: tk.pos };
+    }
+    if (tk.t === 'op' && tk.v === '(') {
+      if (this.isOp(')')) throw new CErr('Lege haakjes: hier hoort een waarde tussen.', tk.pos);
+      const e = this.expr();
+      this.expectOp(')', "Er ontbreekt een sluithaakje ')'.");
+      e.p = true;
+      return e;
+    }
+    if (tk.t === 'eof') throw new CErr('De code houdt hier te vroeg op.', tk.pos);
+    throw new CErr(`Hier verwacht ik een waarde, geen '${tk.v}'.`, tk.pos);
+  }
+}
+function parseProgram(src) {
+  const toks = tokenize(src);
+  const P = new Parser(toks);
+  const prog = P.program();
+  return { prog, warnings: P.warnings };
+}
+function parseCond(src) {
+  // 'if' en een afsluitend blok mogen erbij staan; posities blijven gelijk.
+  let s = src.replace(/^(\s*)if\b/, (_, ws) => ws + '  ');
+  s = s.replace(/\{[^{}]*\}\s*$/, m => ' '.repeat(m.length));
+  const P = new Parser(tokenize(s));
+  if (P.peek().t === 'eof') throw new CErr('Typ een conditie, bijvoorbeeld x & (1 << 0).', 0);
+  const e = P.expr();
+  if (P.isOp(';')) { P.next(); P.warnings.push('Na een if-conditie staat in C geen puntkomma.'); }
+  if (P.peek().t !== 'eof') throw new CErr(`Na de conditie verwacht ik niets meer, maar hier staat '${P.peek().v}'.`, P.peek().pos);
+  return { prog: e, warnings: P.warnings };
+}
+
+/* ---- rekenen ---- */
+function applyUn(op, v) { return op === '~' ? ~v : op === '!' ? (v ? 0 : 1) : op === '-' ? -v : v; }
+function applyBin(op, a, b, pos) {
+  switch (op) {
+    case '|': return a | b;
+    case '&': return a & b;
+    case '^': return a ^ b;
+    case '<<': if (b < 0 || b > 31) throw new CErr(`Schuiven over ${b} plaatsen kan niet.`, pos); return a << b;
+    case '>>': if (b < 0 || b > 31) throw new CErr(`Schuiven over ${b} plaatsen kan niet.`, pos); return a >> b;
+    case '+': return a + b;
+    case '-': return a - b;
+    case '*': return Math.imul(a, b);
+    case '/': if (!b) throw new CErr('Delen door 0 kan niet.', pos); return Math.trunc(a / b);
+    case '%': if (!b) throw new CErr('Delen door 0 kan niet.', pos); return a % b;
+    case '==': return a === b ? 1 : 0;
+    case '!=': return a !== b ? 1 : 0;
+    case '<': return a < b ? 1 : 0;
+    case '>': return a > b ? 1 : 0;
+    case '<=': return a <= b ? 1 : 0;
+    case '>=': return a >= b ? 1 : 0;
+    case '&&': return a && b ? 1 : 0;
+    case '||': return a || b ? 1 : 0;
+  }
+  throw new CErr(`Onbekende operator ${op}.`, pos);
+}
+function evalE(n, m) {
+  switch (n.t) {
+    case 'num': return n.v;
+    case 'id': return m.read(n.name, n.pos);
+    case 'un': return applyUn(n.op, evalE(n.e, m));
+    case 'cast': return wrapT(evalE(n.e, m), n.type);
+    case 'bin':
+      if (n.op === '&&') return evalE(n.l, m) ? (evalE(n.r, m) ? 1 : 0) : 0;
+      if (n.op === '||') return evalE(n.l, m) ? 1 : (evalE(n.r, m) ? 1 : 0);
+      return applyBin(n.op, evalE(n.l, m), evalE(n.r, m), n.pos);
+    case 'asg': {
+      const rhs = evalE(n.e, m);
+      const val = n.op === '=' ? rhs : applyBin(n.op.slice(0, -1), m.read(n.target, n.tpos), rhs, n.pos);
+      m.write(n.target, val, n.tpos);
+      return REG[n.target] && REG[n.target].kind === 'PIN' ? val & 0xFF : m.read(n.target, n.tpos);
+    }
+    case 'inc': {
+      const old = m.read(n.target, n.pos);
+      m.write(n.target, old + (n.op === '++' ? 1 : -1), n.pos);
+      return n.pre ? m.read(n.target, n.pos) : old;
+    }
+    case 'call':
+      if (n.name === '_BV') {
+        if (n.args.length !== 1) throw new CErr('_BV() verwacht precies één bitnummer.', n.pos);
+        return applyBin('<<', 1, evalE(n.args[0], m), n.pos);
+      }
+      if (n.name === '_delay_ms' || n.name === '_delay_us') { n.args.forEach(a => evalE(a, m)); return 0; }
+      throw new CErr(`De functie ${n.name}() kent Bitlab niet. Wel: _BV(n) en _delay_ms(n).`, n.pos);
+  }
+  throw new CErr('Dit kan Bitlab niet uitrekenen.', n.pos);
+}
+
+/* ---- afdrukken en stap-voor-stap uitrekenen (≡) ---- */
+function nprec(n) {
+  switch (n.t) { case 'asg': return 1; case 'bin': return BIN_PREC[n.op]; case 'un': case 'cast': return 13; case 'inc': return n.pre ? 13 : 14; default: return 15; }
+}
+function numText(n) { return n.fmt === 'raw' ? n.raw : (n.fmt === 'dec' || n.fmt === 'bool') ? String(n.v) : fmtVal(n.v); }
+function pr(n, pp = 0, right = false) {
+  const p = nprec(n);
+  let s;
+  switch (n.t) {
+    case 'num': s = numText(n); break;
+    case 'id': s = n.name; break;
+    case 'un': s = n.op + pr(n.e, 13); break;
+    case 'cast': s = '(' + n.type + ')' + pr(n.e, 13); break;
+    case 'inc': s = n.pre ? n.op + n.target : n.target + n.op; break;
+    case 'call': s = n.name + '(' + n.args.map(a => pr(a)).join(', ') + ')'; break;
+    case 'bin': s = pr(n.l, p) + ' ' + n.op + ' ' + pr(n.r, p, true); break;
+    case 'asg': s = n.target + ' ' + n.op + ' ' + pr(n.e, 1); break;
+    default: s = '?';
+  }
+  return (n.p || p < pp || (right && p === pp)) ? '(' + s + ')' : s;
+}
+function subst(n, m, asDec) {
+  switch (n.t) {
+    case 'num': return n;
+    case 'id':
+      if (n.name in CONST && !(n.name in m.vars)) return { t: 'num', v: CONST[n.name], fmt: 'dec' };
+      return { t: 'num', v: m.read(n.name, n.pos), fmt: asDec ? 'dec' : 'bin' };
+    case 'un': return { ...n, e: subst(n.e, m) };
+    case 'cast': return { ...n, e: subst(n.e, m) };
+    case 'bin': { const sh = n.op === '<<' || n.op === '>>'; return { ...n, l: subst(n.l, m), r: subst(n.r, m, sh) }; }
+    case 'call':
+      if (n.name === '_BV' && n.args.length === 1) return { t: 'bin', op: '<<', l: { t: 'num', v: 1, raw: '1', fmt: 'raw' }, r: subst(n.args[0], m, true), p: true };
+      throw new Error('notrace');
+    default: throw new Error('notrace');
+  }
+}
+const CMP_OPS = new Set(['==', '!=', '<', '>', '<=', '>=', '&&', '||']);
+function reduce1(n) {
+  if (n.t === 'num') return n;
+  if ((n.t === 'un' || n.t === 'cast') && n.e.t === 'num') {
+    return n.t === 'un' ? { t: 'num', v: applyUn(n.op, n.e.v), fmt: n.op === '!' ? 'bool' : 'bin' } : { t: 'num', v: wrapT(n.e.v, n.type), fmt: 'bin' };
+  }
+  if (n.t === 'bin' && n.l.t === 'num' && n.r.t === 'num') return { t: 'num', v: applyBin(n.op, n.l.v, n.r.v, n.pos), fmt: CMP_OPS.has(n.op) ? 'bool' : 'bin' };
+  if (n.t === 'un' || n.t === 'cast') return { ...n, e: reduce1(n.e) };
+  if (n.t === 'bin') return { ...n, l: reduce1(n.l), r: reduce1(n.r) };
+  return n;
+}
+function traceOf(e, m) {
+  try {
+    const lines = [];
+    const push = s => { if (lines[lines.length - 1] !== s) lines.push(s); };
+    let pre = '', rhs = e;
+    if (e.t === 'asg') {
+      push(pr(e));
+      pre = e.target + ' = ';
+      if (e.op !== '=') {
+        rhs = { t: 'bin', op: e.op.slice(0, -1), l: { t: 'id', name: e.target }, r: { ...e.e, p: e.e.p || e.e.t === 'bin' } };
+        push(pre + pr(rhs));
+      } else rhs = e.e;
+    } else push(pr(e));
+    let s = subst(rhs, m);
+    push(pre + pr(s));
+    for (let g = 0; s.t !== 'num' && g < 60; g++) { s = reduce1(s); push(pre + pr(s)); }
+    if (pre && s.fmt !== 'bin') push(pre + fmtVal(s.v));
+    return { lines, value: s.v };
+  } catch (err) { return null; }
+}
+
+/* ---- uitvoeren ---- */
+function execute(prog, m, trace = false) {
+  const log = [];
+  const doAssign = e => {
+    const tr = trace ? traceOf(e, m) : null;
+    const r = REG[e.target];
+    const before = r && r.kind === 'PIN' ? m.regs['PORT' + r.port] : null;
+    evalE(e, m);
+    if (!trace) return;
+    const ent = { code: (e.decl ? e.decl + ' ' : '') + pr(e) + ';', lines: tr ? tr.lines.slice(1) : [], notes: [] };
+    const v8 = r || (m.vars[e.target] && TYPES[m.vars[e.target].type][0] === 8);
+    if (tr && v8 && tr.value > 0xFF) ent.notes.push(`${fmtVal(tr.value)} past niet in 8 bits. Alleen de laagste 8 bits blijven over: ${e.target} = 0b${bin8(tr.value)}.`);
+    if (r && r.kind === 'PIN') ent.notes.push(`Schrijven naar ${e.target} klapt elk PORT${r.port}-bit om waar een 1 staat: PORT${r.port} gaat van 0b${bin8(before)} naar 0b${bin8(m.regs['PORT' + r.port])}.`);
+    log.push(ent);
+  };
+  const ex = s => {
+    switch (s.t) {
+      case 'block': s.body.forEach(ex); break;
+      case 'empty': break;
+      case 'expr':
+        if (s.e.t === 'asg') doAssign(s.e);
+        else {
+          const tr = trace ? traceOf(s.e, m) : null;
+          evalE(s.e, m);
+          if (trace) log.push({ code: pr(s.e) + ';', lines: tr ? tr.lines.slice(1) : [], notes: [] });
+        }
+        break;
+      case 'decl':
+        for (const it of s.items) {
+          m.declare(it.name, s.type, it.pos);
+          if (it.init) doAssign({ t: 'asg', op: '=', target: it.name, e: it.init, decl: s.type, tpos: it.pos });
+          else if (trace) log.push({ code: `${s.type} ${it.name};`, lines: [], notes: [] });
+        }
+        break;
+      case 'if': {
+        const tr = trace ? traceOf(s.cond, m) : null;
+        const c = evalE(s.cond, m);
+        if (trace) log.push({ code: `if (${pr(s.cond)})`, lines: tr ? tr.lines.slice(1) : [], notes: [], verdict: c ? 'waar' : 'onwaar', branch: c ? 'het if-blok wordt uitgevoerd.' : (s.els ? 'het else-blok wordt uitgevoerd.' : 'het blok wordt overgeslagen.') });
+        if (c) ex(s.then); else if (s.els) ex(s.els);
+        break;
+      }
+    }
+  };
+  ex(prog);
+  return log;
+}
+function condLog(prog, m, branch) {
+  const tr = traceOf(prog, m);
+  const v = evalE(prog, m) ? 1 : 0;
+  return { v, entry: { code: `if (${pr(prog)})`, lines: tr ? tr.lines.slice(1) : [], notes: [], verdict: v ? 'waar' : 'onwaar', branch: branch ? (v ? branch[0] : branch[1]) : '' } };
+}
+
+function walk(n, f) {
+  if (!n || typeof n !== 'object') return;
+  if (Array.isArray(n)) { n.forEach(c => walk(c, f)); return; }
+  f(n);
+  for (const k of ['e', 'l', 'r', 'cond', 'then', 'els', 'body', 'args', 'items', 'init']) if (n[k]) walk(n[k], f);
+}
+
+/* =====================================================================
+   MISSIES
+   ===================================================================== */
+const SECS = {
+  A: { name: 'Bits in een variabele', sub: 'Presentatie 1: | & ~ ^ << >>' },
+  B: { name: 'Registers instellen', sub: 'Week 1 en 2: DDRx en PORTx' },
+  C: { name: 'Bits lezen', sub: 'Week 2: PINx, maskers en if' }
+};
+const MISSIONS = [
+  { id: 'A1', sec: 'A', kind: 'code', title: 'Eén bit zetten', show: ['x'],
+    story: `${C('x')} is een gewone 8-bits variabele (${C('uint8_t')}). Zet <b>bit 3</b> op 1. De andere zeven bits blijven precies wat ze waren.`,
+    ref: 'Presentatie 1 · Bitwise OR-operator',
+    setup: i => mkState({}, { x: ['uint8_t', setb(R(), 3, i % 3 === 2)] }),
+    sol: 'x |= (1 << 3);',
+    hint: `OR met een 1 maakt een bit 1, OR met een 0 laat het bit staan. Je masker heeft dus alleen bit 3 hoog: ${C('(1 << 3)')} = ${C('0b00001000')}.` },
+  { id: 'A2', sec: 'A', kind: 'code', title: 'Eén bit wissen', show: ['x'],
+    story: `Maak <b>bit 2</b> van ${C('x')} nul. De rest blijft ongewijzigd.`,
+    ref: 'Presentatie 1 · Bitwise AND-operator',
+    setup: i => mkState({}, { x: ['uint8_t', setb(R(), 2, i % 3 !== 2)] }),
+    sol: 'x &= ~(1 << 2);',
+    hint: `Wissen doe je met AND. Het masker heeft een 0 op de plek die weg moet en verder alleen enen. Dat maak je met ${C('~')}: ${C('~(1 << 2)')} = ${C('0b11111011')}.` },
+  { id: 'A3', sec: 'A', kind: 'code', title: 'Twee bits tegelijk', show: ['x'],
+    story: `Zet <b>bit 1</b> en <b>bit 6</b> van ${C('x')} op 1, in één opdracht.`,
+    ref: 'Presentatie 1 · Bitwise OR-operator',
+    setup: i => mkState({}, { x: ['uint8_t', setb(setb(R(), 1, i % 2 === 0), 6, i % 3 === 0)] }),
+    sol: 'x |= (1 << 1) | (1 << 6);',
+    hint: `Een masker mag meer bits hebben. Combineer ze met ${C('|')}: ${C('(1 << 1) | (1 << 6)')} = ${C('0b01000010')} = ${C('0x42')}.` },
+  { id: 'A4', sec: 'A', kind: 'code', title: 'Twee bits wissen', show: ['x'],
+    story: `Maak <b>bit 3</b> en <b>bit 4</b> van ${C('x')} nul. De rest blijft ongewijzigd.`,
+    ref: 'Presentatie 1 · Bitwise AND-operator',
+    setup: i => mkState({}, { x: ['uint8_t', setb(setb(R(), 3, i % 2 === 0), 4, i % 3 !== 1)] }),
+    sol: 'x &= ~((1 << 3) | (1 << 4));',
+    hint: `Bouw eerst het masker met beide bits en inverteer dan het geheel: ${C('~((1 << 3) | (1 << 4))')}. Let op de extra haakjes om het masker.` },
+  { id: 'A5', sec: 'A', kind: 'code', title: 'Bits omklappen', show: ['x'],
+    story: `Klap <b>bit 0</b> en <b>bit 7</b> van ${C('x')} om: een 0 wordt 1 en een 1 wordt 0. De andere bits blijven gelijk.`,
+    ref: 'Studiegids 6.2.1.3 · Bitwise XOR',
+    setup: () => mkState({}, { x: ['uint8_t', R()] }),
+    sol: 'x ^= (1 << 7) | (1 << 0);',
+    hint: `XOR (${C('^')}) met een 1 klapt een bit om, XOR met een 0 laat het staan.` },
+  { id: 'A6', sec: 'A', kind: 'code', title: 'De bovenste nibble', show: ['x', 'y'],
+    story: `Zet in ${C('y')} de bovenste vier bits van ${C('x')} (bit 7 t/m 4), als getal van 0 t/m 15. Is ${C('x')} = ${C('0xA7')}, dan wordt ${C('y')} = ${C('0x0A')}. ${C('x')} zelf verandert niet.`,
+    ref: 'Presentatie 1 · Shift right-operator',
+    setup: () => mkState({}, { x: ['uint8_t', R()], y: ['uint8_t', R()] }),
+    sol: 'y = x >> 4;',
+    hint: `Schuif ${C('x')} vier plaatsen naar rechts. Links schuiven er nullen in en de onderste vier bits vallen eraf.` },
+  { id: 'A7', sec: 'A', kind: 'code', hard: true, title: 'Bit kopiëren', show: ['x', 'y'],
+    story: `Maak <b>bit 6</b> van ${C('x')} gelijk aan bit 6 van ${C('y')}. De andere bits van ${C('x')} blijven gelijk en ${C('y')} verandert niet.`,
+    ref: 'Presentatie 1 · Opgave 3d',
+    setup: i => mkState({}, { x: ['uint8_t', setb(R(), 6, i % 2 === 1)], y: ['uint8_t', setb(R(), 6, i % 2 === 0)] }),
+    sol: 'x &= ~(1 << 6);\nx |= y & (1 << 6);',
+    hint: `Doe het in twee stappen. Wis eerst bit 6 van ${C('x')}. OR er daarna ${C('y & (1 << 6)')} in: dat is ${C('0b01000000')} als bit 6 van y hoog is, en anders 0.` },
+
+  { id: 'B1', sec: 'B', kind: 'code', title: 'LED0 als uitgang', show: ['DDRB', 'PORTB'], board: ['leds'],
+    story: `LED0 op het Xplained Mini-board zit aan <b>PB5</b>. In PORTB staat bit 5 al op 1, toch brandt LED0 niet: na een reset is elke pin een ingang. Maak PB5 een uitgang zonder de richting van de andere pinnen te veranderen.`,
+    ref: 'Studiegids 5.3 · het DDRx-register',
+    setup: i => mkState({ DDRB: setb(R(), 5, i % 4 === 3), PORTB: R() | 0x20 }),
+    sol: 'DDRB |= (1 << DDB5);',
+    hint: `Een 1 in DDxn maakt pin n een uitgang. De datasheet noemt dat bit ${C('DDB5')}, dus je masker is ${C('(1 << DDB5)')}.` },
+  { id: 'B2', sec: 'B', kind: 'code', title: 'LED0 aan', show: ['DDRB', 'PORTB'], board: ['leds'],
+    story: `PB5 is al een uitgang. Zet LED0 aan door de pin hoog te maken. De andere pinnen van poort B blijven zoals ze zijn.`,
+    ref: 'Studiegids 5.3 · het PORTx-register',
+    setup: i => mkState({ DDRB: R() | 0x20, PORTB: setb(R(), 5, i % 3 === 2) }),
+    sol: 'PORTB |= (1 << PORTB5);',
+    hint: `Een 1 in PORTxn maakt een uitgang hoog. Eén bit zetten doe je met ${C('|=')}.` },
+  { id: 'B3', sec: 'B', kind: 'code', title: 'LED0 uit', show: ['DDRB', 'PORTB'], board: ['leds'],
+    story: `Zet LED0 (PB5) uit. De andere LEDs op poort B blijven zoals ze zijn.`,
+    ref: 'Studiegids 6.2.1.2 · AND met NOT',
+    setup: i => mkState({ DDRB: R() | 0x20, PORTB: setb(R(), 5, i % 3 !== 2) }),
+    sol: 'PORTB &= ~(1 << PORTB5);',
+    hint: `Uit betekent PORTB5 wissen: ${C('&=')} met het omgekeerde masker ${C('~(1 << PORTB5)')}.` },
+  { id: 'B4', sec: 'B', kind: 'code', title: 'Knipperen', show: ['DDRB', 'PORTB'], board: ['leds'],
+    story: `In een knipperlus klap je LED0 telkens om. Schrijf één opdracht die PB5 omklapt: aan wordt uit, uit wordt aan.`,
+    ref: 'Studiegids 6.2.1.3 · Bitwise XOR',
+    setup: () => mkState({ DDRB: R() | 0x20, PORTB: R() }),
+    sol: 'PORTB ^= (1 << PORTB5);',
+    hint: `${C('^=')} met een masker klapt precies de bits uit het masker om.` },
+  { id: 'B5', sec: 'B', kind: 'code', title: 'Het LED-board', show: ['DDRB', 'PORTB'], board: ['leds'],
+    story: `Op PB0 t/m PB5 zit het LED-board (D6 t/m D1). In PORTB staat al een patroon klaar. Maak deze zes pinnen een uitgang, dan gaat het patroon branden. PB6 en PB7 (knop SW0) houden hun richting.`,
+    ref: 'Studiegids 6.3 · opdracht a',
+    setup: () => mkState({ DDRB: R(), PORTB: R() }),
+    sol: 'DDRB |= 0x3F;',
+    hint: `Het masker heeft bit 0 t/m 5 hoog: ${C('0b00111111')} = ${C('0x3F')}. Dat is korter dan zes keer ${C('(1 << DDBn)')}.` },
+  { id: 'B6', sec: 'B', kind: 'code', title: 'SW0 als ingang', show: ['DDRB'],
+    story: `Drukknop SW0 zit aan <b>PB7</b>. Iemand heeft PB7 per ongeluk als uitgang gezet. Maak PB7 weer een ingang zonder de andere pinnen te veranderen.`,
+    ref: 'Studiegids 6.2.4 · Input pins',
+    setup: i => mkState({ DDRB: setb(R(), 7, i % 4 !== 3) }),
+    sol: 'DDRB &= ~(1 << DDB7);',
+    hint: `Een 0 in DDxn maakt een ingang. Eén bit wissen gaat met ${C('&= ~(1 << n)')}.` },
+  { id: 'B7', sec: 'B', kind: 'code', title: 'Twee LEDs', show: ['DDRB', 'PORTB'], board: ['leds'],
+    story: `Zet de LED op <b>PB2</b> aan en de LED op <b>PB4</b> uit. De andere LEDs blijven zoals ze zijn. Je mag twee regels gebruiken.`,
+    ref: 'Studiegids 6.2.1 · Bit manipulation',
+    setup: i => mkState({ DDRB: 0x3F | (R() & 0xC0), PORTB: setb(setb(R(), 2, i % 3 === 1), 4, i % 3 !== 2) }),
+    sol: 'PORTB |= (1 << PORTB2);\nPORTB &= ~(1 << PORTB4);',
+    hint: `Eén regel met ${C('|=')} voor PB2 en één regel met ${C('&= ~')} voor PB4.` },
+  { id: 'B8', sec: 'B', kind: 'code', title: 'Pull-up aan', show: ['DDRD', 'PORTD'],
+    story: `Op <b>PD2</b> komt een extra drukknop zonder eigen weerstand. Maak PD2 een ingang en zet de interne pull-up aan. De andere pinnen van poort D veranderen niet.`,
+    ref: 'Studiegids 6.2.5 · Presentatie 2',
+    setup: i => mkState({ DDRD: setb(R(), 2, i % 3 !== 2), PORTD: setb(R(), 2, i % 3 === 1) }),
+    sol: 'DDRD &= ~(1 << DDD2);\nPORTD |= (1 << PORTD2);',
+    hint: `De pull-up werkt als DDxn = 0 (ingang) én PORTxn = 1. Dat zijn twee opdrachten: één op ${C('DDRD')} en één op ${C('PORTD')}.` },
+  { id: 'B9', sec: 'B', kind: 'code', title: 'Looplicht-stap', show: ['DDRB', 'PORTB'], board: ['leds'],
+    story: `In een looplicht brandt steeds één LED. Zet PORTB zo dat <b>alleen</b> de LED op PB3 brandt en de pull-up op PB7 aan blijft. Alle andere bits van PORTB worden 0.`,
+    ref: 'Je eigen knight rider in src/main.c',
+    setup: () => mkState({ DDRB: 0x3F, PORTB: 0x80 | (R() & 0x7F) }),
+    sol: 'PORTB = (1 << PORTB7) | (1 << PORTB3);',
+    hint: `Hier leg je juist álle bits vast, dus is ${C('=')} de goede keuze. Het masker bevat PB7 en PB3.` },
+  { id: 'B10', sec: 'B', kind: 'code', hard: true, title: 'Omklappen via PINB', show: ['PORTB', 'PINB'], board: ['leds'],
+    story: `Op de ATmega328P klapt een 1 die je naar <b>PINxn</b> schrijft het bit PORTxn om. Laat LED0 (PB5) omklappen door naar ${C('PINB')} te schrijven.`,
+    ref: 'Presentatie 2 · GPIO-registers',
+    setup: () => { const port = 0x80 | (R() & 0x3F); return mkState({ DDRB: 0x3F, PORTB: port, PINB: (port & 0x3F) | 0x80 }); },
+    sol: 'PINB = (1 << PINB5);',
+    check: prog => { let w = false; walk(prog, n => { if (n.t === 'asg' && n.target === 'PINB') w = true; }); return w ? null : `Het resultaat mag kloppen, maar deze missie gaat om de PINB-truc. Schrijf naar ${C('PINB')} in plaats van naar PORTB.`; },
+    hint: `Schrijf een waarde naar PINB waarin alleen bit 5 hoog is. Gebruik ${C('=')} en geen ${C('|=')}: met ${C('|=')} lees je eerst PINB in, en dan klap je ook alle pinnen om die al hoog waren.` },
+
+  { id: 'C1', sec: 'C', kind: 'cond', title: 'Is SW0 ingedrukt?', show: ['PINB'], board: ['sw0'],
+    story: `SW0 zit aan PB7 en is <b>actief laag</b>: ingedrukt leest PINB7 een 0. Schrijf de conditie die waar is als de knop is ingedrukt.`,
+    ref: 'Studiegids 6.2.2 en 6.2.4',
+    setup: i => mkState({ PINB: setb(R(), 7, i % 2 === 0) }),
+    sol: '(PINB & (1 << PINB7)) == 0',
+    hint: `Maskeer bit 7 met ${C('&')} en vergelijk het resultaat met 0. Zet haakjes om het maskeren, want ${C('==')} gaat in C vóór ${C('&')}.` },
+  { id: 'C2', sec: 'C', kind: 'cond', title: 'Is PD2 hoog?', show: ['PIND'],
+    story: `Schrijf de conditie die waar is als pin <b>PD2</b> hoog is.`,
+    ref: 'Presentatie 1 · Bitwise AND-operator (3)',
+    setup: i => mkState({ PIND: setb(R(), 2, i % 2 === 0) }),
+    sol: 'PIND & (1 << PIND2)',
+    hint: `Maskeer bit 2. Het resultaat is 0 als de pin laag is, en niet 0 als hij hoog is. In C telt alles behalve 0 als waar.` },
+  { id: 'C3', sec: 'C', kind: 'cond', title: 'Allebei hoog', show: ['PINB'],
+    story: `Schrijf de conditie die waar is als <b>PB0 én PB1</b> allebei hoog zijn, wat de andere pinnen ook doen.`,
+    ref: 'Studiegids 6.2.2 · Bit checking',
+    setup: i => mkState({ PINB: (R() & 0xFC) | (i % 4) }),
+    sol: '(PINB & 0x03) == 0x03',
+    hint: `Maskeer beide bits met ${C('0x03')}. Het resultaat moet dan precies ${C('0x03')} zijn. Alleen ${C('!= 0')} is niet genoeg: dan is één hoog bit al waar.` },
+  { id: 'C4', sec: 'C', kind: 'cond', hard: true, title: 'Minstens één knop', show: ['PIND'], board: ['keys'],
+    story: `Op PD2 t/m PD5 zitten de knoppen K4 t/m K1 van het knoppenboard, allemaal actief laag. Schrijf de conditie die waar is als minstens één van de vier is ingedrukt.`,
+    ref: 'Presentatie 2 · Aansluiten extra leds en buttons',
+    setup: i => mkState({ PIND: (R() & 0xC3) | (i % 3 === 0 ? 0x3C : rnd(15) << 2) }),
+    sol: '(PIND & 0x3C) != 0x3C',
+    hint: `Maskeer PD2 t/m PD5 met ${C('0x3C')} (${C('0b00111100')}). Zijn die vier bits allemaal 1, dan is er niets ingedrukt.` },
+  { id: 'C5', sec: 'C', kind: 'code', title: 'Knop bedient LED', show: ['PINB', 'PORTB'], board: ['leds', 'sw0'],
+    story: `Lezen en schrijven samen: is SW0 (PB7) ingedrukt, zet dan LED0 (PB5) aan. Anders gaat LED0 uit. Gebruik ${C('if')} en ${C('else')}.`,
+    ref: 'Studiegids 6.2.4 · voorbeeldcode',
+    setup: i => mkState({ DDRB: 0x3F, PINB: setb(R(), 7, i % 2 === 0), PORTB: R() }),
+    sol: 'if ((PINB & (1 << PINB7)) == 0) {\n  PORTB |= (1 << PORTB5);\n} else {\n  PORTB &= ~(1 << PORTB5);\n}',
+    hint: `Gebruik de conditie uit C1. In het if-blok zet je PORTB5, in het else-blok wis je hem.` },
+  { id: 'C6', sec: 'C', kind: 'code', title: 'Kiezen op bit 6', show: ['y', 'x'],
+    story: `Is bit 6 van ${C('y')} één, dan krijgt ${C('x')} de waarde 123. Anders krijgt ${C('x')} de waarde 15.`,
+    ref: 'Presentatie 1 · Opgave 3a',
+    setup: i => mkState({}, { x: ['uint8_t', R()], y: ['uint8_t', setb(R(), 6, i % 2 === 0)] }),
+    sol: 'if (y & (1 << 6)) x = 123;\nelse x = 15;',
+    hint: `Test bit 6 met ${C('y & (1 << 6)')} in een if, en geef ${C('x')} in beide takken een waarde.` }
+];
+for (const M of MISSIONS) M._sol = M.kind === 'cond' ? parseCond(M.sol).prog : parseProgram(M.sol).prog;
+
+function sameState(a, b, vars) {
+  for (const r in REG) if (a.regs[r] !== b.regs[r]) return false;
+  for (const v of vars) if ((a.vars[v] && a.vars[v].v) !== (b.vars[v] && b.vars[v].v)) return false;
+  return true;
+}
+function checkMission(M, src, shown, N = 8) {
+  const parsed = M.kind === 'cond' ? parseCond(src) : parseProgram(src);
+  const fixed = Object.keys(shown.vars || {});
+  const states = [shown];
+  for (let i = 1; i < N; i++) states.push(M.setup(i));
+  const results = states.map(init => {
+    if (M.kind === 'cond') {
+      const mg = new Machine(init, { fixed });
+      let v = null, err = null, entry = null;
+      try { ({ v, entry } = condLog(parsed.prog, mg)); } catch (e) { if (!(e instanceof CErr)) throw e; err = e; }
+      const want = evalE(M._sol, new Machine(init)) ? 1 : 0;
+      return { init, v, want, ok: !err && v === want, err, log: entry ? [entry] : [] };
+    }
+    const mg = new Machine(init, { fixed });
+    let err = null, log = [];
+    try { log = execute(parsed.prog, mg, true); } catch (e) { if (!(e instanceof CErr)) throw e; err = e; }
+    const me = new Machine(init);
+    execute(M._sol, me);
+    const got = mg.snap(), exp = me.snap();
+    return { init, got, exp, ok: !err && sameState(got, exp, fixed), err, log };
+  });
+  return { results, warnings: parsed.warnings, prog: parsed.prog };
+}
+
+const REG_ROLE = 'DDRx kiest in- of uitgang, PORTx maakt een uitgang hoog of laag (of zet de pull-up aan), en in PINx lees je de pinnen.';
+function diagnose(prog, M) {
+  const H = [];
+  const add = h => { if (!H.includes(h)) H.push(h); };
+  const solAsg = [];
+  walk(M._sol, n => { if (n.t === 'asg') solAsg.push(n); });
+  const solT = new Set(solAsg.map(a => a.target));
+  const condRoots = M.kind === 'cond' ? [prog] : [];
+  walk(prog, n => {
+    if (n.t === 'if') condRoots.push(n.cond);
+    if (n.t === 'asg' && M.kind === 'code') {
+      const s = solAsg.find(a => a.target === n.target);
+      if (n.op === '=' && s && s.op !== '=') add(`Met ${C('=')} overschrijf je alle 8 bits van ${C(n.target)}. Met ${C('|=')}, ${C('&=')} of ${C('^=')} verander je alleen de bits uit je masker.`);
+      if (n.op !== '=' && s && s.op === '=' && !(REG[n.target] && REG[n.target].kind === 'PIN')) add(`Deze keer moeten álle bits een vaste waarde krijgen. Met ${C(n.op)} blijven bits staan die er al waren. Gebruik ${C('=')}.`);
+      if (n.op === '&=' && !(n.e.t === 'un' && n.e.op === '~') && s && s.op === '&=' && s.e.t === 'un') add(`Na ${C('&=')} blijven alleen de bits over die in je masker 1 zijn. Om bits te wissen gebruik je het omgekeerde masker: ${C('&= ~(1 << n)')}.`);
+      if (n.op === '|=' && n.e.t === 'un' && n.e.op === '~') add(`${C('~')} hoort bij wissen (${C('&= ~masker')}). Bij zetten gebruik je ${C('|= masker')}, zonder ~.`);
+      if (n.op === '^=' && s && s.op !== '^=') add(`${C('^=')} klapt bits om. Stond een bit al goed, dan maak je het juist fout. Zetten gaat met ${C('|=')}, wissen met ${C('&= ~')}.`);
+      if (REG[n.target] && REG[n.target].kind === 'PIN' && n.op !== '=') add(`Met ${C(n.op)} lees je eerst ${C(n.target)} in en schrijf je dat terug. Elke pin die al hoog was, klapt dan ook om. Schrijf alleen je masker: ${C(n.target + ' = masker;')}`);
+      if (REG[n.target] && solT.size && !solT.has(n.target)) {
+        const want = [...solT].filter(t => REG[t]);
+        if (want.length) add(`Je schrijft naar ${C(n.target)}, maar deze opdracht gaat over ${want.map(C).join(' en ')}. ${REG_ROLE}`);
+      }
+      walk(n.e, k => { if (k.t === 'bin' && (k.op === '&&' || k.op === '||')) add(`${C('&&')} en ${C('||')} zijn logische operatoren: ze geven alleen 1 (waar) of 0 (onwaar). Voor maskers gebruik je ${C('&')} en ${C('|')}.`); });
+    }
+    if (n.t === 'bin') {
+      if (n.op === '>>' && n.l.t === 'num' && n.l.v === 1) add(`${C('1 >> n')} schuift de 1 naar rechts, het getal uit. Een masker maak je met ${C('1 << n')}.`);
+      if (n.op === '<<' && n.l.t === 'un' && n.l.op === '~' && !n.l.p) add(`${C('~')} gaat vóór ${C('<<')}, dus ${C('~1 << n')} betekent ${C('(~1) << n')}. Schrijf ${C('~(1 << n)')}.`);
+      if (['&', '|', '^'].includes(n.op) && [n.l, n.r].some(c => c.t === 'bin' && (c.op === '==' || c.op === '!=') && !c.p)) add(`In C gaan ${C('==')} en ${C('!=')} vóór ${C('&')}. Zet haakjes om het maskeren: ${C('(PINB & masker) == 0')}.`);
+    }
+  });
+  for (const root of condRoots) {
+    walk(root, n => {
+      if (n.t === 'id' && /^(PORT|DDR)[BCD]$/.test(n.name)) add(`De stand van een pin lees je in ${C('PINx')}. In ${C('PORTx')} en ${C('DDRx')} staat alleen wat je er zelf in hebt geschreven.`);
+      if (n.t === 'asg') add(`${C('=')} in een conditie is toewijzen. Om te vergelijken gebruik je ${C('==')}.`);
+    });
+  }
+  return H;
+}
+function familyOf(name) {
+  let m;
+  if ((m = /^DD([BCD])\d$/.exec(name))) return 'DDR' + m[1];
+  if ((m = /^PORT([BCD])\d$/.exec(name))) return 'PORT' + m[1];
+  if ((m = /^PIN([BCD])\d$/.exec(name))) return 'PIN' + m[1];
+  return null;
+}
+function nameNotes(prog) {
+  const notes = [];
+  walk(prog, n => {
+    if (n.t !== 'asg' || !REG[n.target]) return;
+    walk(n.e, k => {
+      if (k.t !== 'id' || !(k.name in CONST)) return;
+      const fam = familyOf(k.name);
+      if (fam && fam !== n.target) notes.push(`${C(k.name)} hoort bij ${fam}. In ${n.target} heet dit bit ${C(REG[n.target].bits[CONST[k.name]])}. De waarde is hetzelfde (${CONST[k.name]}), maar met de juiste naam leest je code beter.`);
+    });
+  });
+  return [...new Set(notes)];
+}
+
+/* =====================================================================
+   VOORSPEL: vragen maken
+   ===================================================================== */
+const PREGS = [['DDRB', 'DDB'], ['PORTB', 'PORTB'], ['DDRD', 'DDD'], ['PORTD', 'PORTD']];
+function distinctBits(k, from = [0, 1, 2, 3, 4, 5, 6, 7]) {
+  const a = [...from], out = [];
+  while (out.length < k) out.push(a.splice(rnd(a.length), 1)[0]);
+  return out.sort((x, y) => y - x);
+}
+function maskExpr(bits, form, bn) {
+  const v = bits.reduce((a, n) => a | (1 << n), 0);
+  if (form === 'shift') return bits.map(n => `(1 << ${n})`).join(' | ');
+  if (form === 'name') return bits.map(n => `(1 << ${bn}${n})`).join(' | ');
+  if (form === 'hex') return '0x' + hex2(v);
+  if (form === 'dec') return String(v);
+  return '0b' + bin8(v);
+}
+function notMask(bits, form, bn) {
+  const m = maskExpr(bits, form, bn);
+  return (form === 'shift' || form === 'name') && bits.length > 1 ? `~(${m})` : '~' + m;
+}
+const CONDS = [
+  () => ({ state: mkState({ PINB: setb(R(), 7, rnd(2)) }), show: ['PINB'], cond: '(PINB & (1 << PINB7)) == 0' }),
+  () => { const n = 2 + rnd(4); return { state: mkState({ PIND: R() }), show: ['PIND'], cond: `PIND & (1 << PIND${n})` }; },
+  () => ({ state: mkState({}, { x: ['uint8_t', R()] }), show: ['x'], cond: '!(x & 0x80)' }),
+  () => ({ state: mkState({ PINB: R() | (rnd(2) ? 3 : 0) }), show: ['PINB'], cond: '(PINB & 0x03) == 0x03' }),
+  () => { const n = rnd(8); return { state: mkState({}, { x: ['uint8_t', R()] }), show: ['x'], cond: `(x & (1 << ${n})) != 0` }; },
+  () => ({ state: mkState({ PIND: (R() & 0xC3) | (rnd(2) ? 0x3C : rnd(16) << 2) }), show: ['PIND'], cond: '(PIND & 0x3C) != 0x3C' })
+];
+function genQ(q) {
+  const tier = q < 3 ? 0 : q < 6 ? 1 : 2;
+  const pools = [['set', 'clear', 'toggle'], ['set', 'clear', 'toggle', 'long', 'set', 'clear'], ['assign', 'andkeep', 'shift', 'invert', 'cond', 'cond', 'two', 'pin', 'clearmulti', 'long']];
+  const kind = pick(pools[tier]);
+  const [reg, bn] = pick(PREGS);
+  const bits = distinctBits(tier === 0 ? 1 : 1 + rnd(3));
+  const form = tier === 0 ? pick(['shift', 'name']) : pick(['shift', 'name', 'name', 'hex', 'dec', 'bin']);
+  const Q = { kind: 'value', target: reg, show: [reg], state: mkState({ [reg]: R() }), note: '' };
+  switch (kind) {
+    case 'set': Q.code = `${reg} |= ${maskExpr(bits, form, bn)};`; break;
+    case 'clear': Q.code = `${reg} &= ${notMask(bits, form, bn)};`; break;
+    case 'toggle': Q.code = `${reg} ^= ${maskExpr(bits, form, bn)};`; break;
+    case 'long': Q.code = rnd(2) ? `${reg} = ${reg} | ${maskExpr(bits, form, bn)};` : `${reg} = ${reg} & ${notMask(bits, form, bn)};`; break;
+    case 'clearmulti': Q.code = `${reg} &= ${notMask(distinctBits(2), 'name', bn)};`; break;
+    case 'assign': Q.code = `${reg} = ${maskExpr(bits, pick(['shift', 'name']), bn)};`; break;
+    case 'andkeep': {
+      const m = pick([0x0F, 0xF0, 0x26, 0x3C, 0xC3]);
+      Object.assign(Q, { state: mkState({}, { x: ['uint8_t', R()] }), show: ['x'], target: 'x', code: rnd(2) ? `x &= 0x${hex2(m)};` : `x = x & 0x${hex2(m)};` });
+      break;
+    }
+    case 'shift': {
+      const n = 1 + rnd(4);
+      Object.assign(Q, { state: mkState({}, { c1: ['unsigned char', R()], c2: ['unsigned char', 0] }), show: ['c1', 'c2'], target: 'c2', code: `c2 = c1 ${rnd(2) ? '>>' : '<<'} ${n};` });
+      break;
+    }
+    case 'invert':
+      Object.assign(Q, { state: mkState({}, { c1: ['unsigned char', R()], c2: ['unsigned char', 0] }), show: ['c1', 'c2'], target: 'c2',
+        code: pick(['c2 = ~c1;', `c2 = ~c1 & 0x${hex2(pick([0x0F, 0xF0, 0x3C]))};`, `c2 = c1 | 0x${hex2(pick([0xC3, 0x81, 0x18]))};`]) });
+      break;
+    case 'two': {
+      const [a, b] = distinctBits(2, [0, 1, 2, 3, 4, 5]);
+      Object.assign(Q, { state: mkState({ PORTB: R() }), show: ['PORTB'], target: 'PORTB', code: `PORTB |= (1 << PORTB${a});\nPORTB &= ~(1 << PORTB${b});` });
+      break;
+    }
+    case 'pin': {
+      const bs = distinctBits(1 + rnd(2), [0, 1, 2, 3, 4, 5]);
+      Object.assign(Q, { state: mkState({ DDRB: 0x3F, PORTB: (R() & 0x3F) | 0x80 }), show: ['PORTB'], target: 'PORTB', code: `PINB = ${bs.map(n => `(1 << PINB${n})`).join(' | ')};`,
+        note: 'Op de ATmega328P klapt een 1 die je naar PINx schrijft het bijbehorende PORTx-bit om.' });
+      break;
+    }
+    case 'cond': {
+      const c = pick(CONDS)();
+      Object.assign(Q, { kind: 'bool', target: null, state: c.state, show: c.show, cond: c.cond, code: `if (${c.cond}) {\n  …\n}` });
+      break;
+    }
+  }
+  Q.prompt = Q.kind === 'bool' ? 'Wordt het blok van deze if uitgevoerd?' : `Wat staat er in ${Q.target} na deze code?`;
+  Q.begin = Q.kind === 'bool' ? null : valOf(Q.state, Q.target) & 0xFF;
+  return Q;
+}
+function solveQ(Q) {
+  if (Q.kind === 'bool') {
+    const { v, entry } = condLog(parseCond(Q.cond).prog, new Machine(Q.state), ['het blok wordt uitgevoerd.', 'het blok wordt overgeslagen.']);
+    return { value: v, log: [entry] };
+  }
+  const m = new Machine(Q.state);
+  const log = execute(parseProgram(Q.code).prog, m, true);
+  return { value: valOf(m.snap(), Q.target) & 0xFF, log };
+}
+
+/* =====================================================================
+   LAB: voorbeelden
+   ===================================================================== */
+const EXAMPLES = [
+  { name: 'Knop SW0 bedient LED0 (studiegids 6.2.4)', code: '// Druk op SW0 bij de hardware en kijk wat LED0 doet.\nDDRB |= (1 << DDB5);       // PB5 (LED0) uitgang\nDDRB &= ~(1 << DDB7);      // PB7 (SW0) ingang\n\nif ((PINB & (1 << PINB7)) == 0) {\n  PORTB |= (1 << PORTB5);  // ingedrukt: LED0 aan\n} else {\n  PORTB &= ~(1 << PORTB5); // losgelaten: LED0 uit\n}\n' },
+  { name: 'LED0 knipperen (studiegids 5.3)', code: 'DDRB |= (1 << DDB5);     // PB5 als uitgang\nPORTB ^= (1 << PORTB5);  // LED0 omklappen: voer een paar keer uit\n' },
+  { name: 'Looplicht-stap (jouw main.c)', code: 'DDRB = 0x3F;   // PB0..PB5 uitgang, PB6 en PB7 ingang\nuint8_t led = 2;\nPORTB = (1 << PORTB7) | (1 << led);  // alleen LED nummer led aan, pull-up op PB7\n' },
+  { name: 'Pull-up op PD2 (studiegids 6.2.5)', code: '// Kijk naar PIND: zonder pull-up zweeft PD2.\nDDRD &= ~(1 << DDD2);    // PD2 ingang\nPORTD |= (1 << PORTD2);  // interne pull-up aan\n' },
+  { name: 'Bitwise op variabelen (presentatie 1)', code: 'unsigned char c1, c2, c3, c4;\nc1 = 0x57;\nc2 = ~c1;\nc3 = c2 | 0xC3;\nc4 = c3 & 0x26;\n' },
+  { name: 'Schuiven (presentatie 1)', code: 'unsigned char c1, c2;\nc1 = 0x17;\nc2 = c1 << 1;\nc1 = 0xAF;\nc2 = c1 << 3;   // bits die links uit het getal vallen, zijn weg\nc2 = 0x80 >> 5;\n' }
+];
+</script>
+
+<script>
+'use strict';
+/* =====================================================================
+   UI
+   ===================================================================== */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const reducedMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const KEY = 'bitlab328p.v1';
+const PROG = (() => { let d = {}; try { d = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { d = {}; } return Object.assign({ m: {}, best: 0, last: 'A1', lab: null }, d); })();
+function save() { try { localStorage.setItem(KEY, JSON.stringify(PROG)); } catch (e) { /* geen opslag beschikbaar */ } }
+
+/* ---- syntax-kleuring ---- */
+const KW = new Set(['if', 'else', 'unsigned', 'signed', 'char', 'int', 'short', 'long', 'uint8_t', 'int8_t', 'uint16_t', 'int16_t', 'volatile', 'const']);
+function hl(src) {
+  const re = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|((?:0[xX][0-9a-fA-F]+|0[bB][01]+|\d+)[uUlL]*)|([A-Za-z_]\w*)/g;
+  let out = '', last = 0, m;
+  while ((m = re.exec(src))) {
+    out += esc(src.slice(last, m.index));
+    const [t, com, num, id] = m;
+    if (com) out += `<span class="c-com">${esc(t)}</span>`;
+    else if (num) out += `<span class="c-num">${esc(t)}</span>`;
+    else if (id) {
+      const cls = REG[id] ? 'c-reg' : (id in CONST) ? 'c-bit' : KW.has(id) ? 'c-kw' : '';
+      out += cls ? `<span class="${cls}">${esc(t)}</span>` : esc(t);
+    }
+    last = re.lastIndex;
+  }
+  return out + esc(src.slice(last));
+}
+
+/* ---- registerkaarten ---- */
+function regHead(name, type) {
+  const r = REG[name];
+  return r
+    ? `<div class="reg-top"><span class="reg-name">${name}</span><span class="reg-desc">${r.desc}</span><span class="reg-addr">${r.addr}</span></div>`
+    : `<div class="reg-top"><span class="reg-name">${esc(name)}</span><span class="reg-desc">variabele · ${esc(type || '')}</span></div>`;
+}
+function padHTML(name, n, v, o = {}) {
+  const b = (v >> n) & 1;
+  const fl = o.floating && ((o.floating >> n) & 1);
+  const reserved = REG[name] && REG[name].bits[n] === '–';
+  const cls = ['pad', b ? 'on' : '', fl ? 'float' : '', o.cls ? o.cls(n) : ''].filter(Boolean).join(' ');
+  if (o.editable && !reserved) return `<button type="button" class="${cls}" data-scope="${o.scope}" data-name="${esc(name)}" data-bit="${n}" aria-pressed="${!!b}" aria-label="${esc(name)} bit ${n} is ${b}">${b}</button>`;
+  if (fl) return `<span class="${cls}" title="Zwevende ingang: geen pull-up en niets aangesloten. In het echt is de waarde onvoorspelbaar; Bitlab leest een 0.">?</span>`;
+  return `<span class="${cls}">${b}</span>`;
+}
+function valLine(v, type) {
+  const b = v & 0xFF, t = type && TYPES[type];
+  const wide = t && t[0] > 8;
+  const dec = (t && (t[1] || wide)) ? v : b;
+  const hex = wide ? '0x' + (v & 0xFFFF).toString(16).toUpperCase().padStart(4, '0') : '0x' + hex2(b);
+  const bs = bin8(b);
+  return `<div class="reg-val"><span>0b<b>${bs.slice(0, 4)}</b>&#8201;<b>${bs.slice(4)}</b></span><span>${hex}</span><span>${dec}</span></div>`;
+}
+function regCard(name, v, o = {}) {
+  const r = REG[name];
+  let g = `<div class="reg-grid"><span class="lab">Bit</span>${BITS.map(n => `<span class="bi">${n}</span>`).join('')}`;
+  if (r) g += `<span class="lab"></span>${BITS.map(n => `<span class="bn">${r.bits[n]}</span>`).join('')}`;
+  g += `<span class="lab">${o.label || 'Waarde'}</span>${BITS.map(n => padHTML(name, n, v, o)).join('')}</div>`;
+  return `<div class="reg">${regHead(name, o.type)}${g}${valLine(v, o.type)}${o.note ? `<p class="reg-note">${o.note}</p>` : ''}</div>`;
+}
+function cmpCard(name, rows, type) {
+  const r = REG[name];
+  let g = `<div class="reg-grid"><span class="lab">Bit</span>${BITS.map(n => `<span class="bi">${n}</span>`).join('')}<span class="hx">hex</span>`;
+  if (r) g += `<span class="lab"></span>${BITS.map(n => `<span class="bn">${r.bits[n]}</span>`).join('')}<span class="hx"></span>`;
+  for (const row of rows) g += `<span class="lab">${row.label}</span>${BITS.map(n => padHTML(name, n, row.v, { cls: row.cls })).join('')}<span class="hx">0x${hex2(row.v)}</span>`;
+  return `<div class="reg cmp">${regHead(name, type)}${g}</div></div>`;
+}
+
+/* ---- hardware ---- */
+function swHTML(label, pin, pressed, interactive, key) {
+  const inner = `<span class="cap"></span><span class="ln">${label}</span><span class="lp">${pin}</span>`;
+  return interactive
+    ? `<button type="button" class="sw${pressed ? ' down' : ''}" data-key="${key}" aria-pressed="${pressed}" aria-label="${label} op ${pin} ${pressed ? 'ingedrukt' : 'los'}">${inner}</button>`
+    : `<span class="sw${pressed ? ' down' : ''}" title="${label} ${pressed ? 'ingedrukt' : 'los'}">${inner}</span>`;
+}
+function boardHTML(s, o) {
+  const on = n => ((s.regs.DDRB >> n) & 1) && ((s.regs.PORTB >> n) & 1);
+  let h = '<div class="board">';
+  if (o.leds) h += `<div><div class="bd-label">LED-board</div><div class="bd-row">${[5, 4, 3, 2, 1, 0].map((n, i) => `<div class="led red${on(n) ? ' on' : ''}"><span class="lens"></span><span class="ln">D${i + 1}</span><span class="lp">PB${n}</span></div>`).join('')}</div></div>`;
+  if (o.leds || o.sw0) {
+    h += '<div><div class="bd-label">Xplained Mini</div><div class="bd-row">';
+    if (o.leds) h += `<div class="led yel${on(5) ? ' on' : ''}"><span class="lens"></span><span class="ln">LED0</span><span class="lp">PB5</span></div>`;
+    if (o.sw0) h += swHTML('SW0', 'PB7', o.swPressed, o.interactive, 'B7');
+    h += '</div></div>';
+  }
+  if (o.keys) h += `<div><div class="bd-label">Knoppenboard</div><div class="bd-row">${[[5, 'K1'], [4, 'K2'], [3, 'K3'], [2, 'K4']].map(([n, k]) => swHTML(k, 'PD' + n, o.keyPressed(n), o.interactive, 'D' + n)).join('')}</div></div>`;
+  return h + '</div>';
+}
+function missionBoard(M, s) {
+  return boardHTML(s, {
+    leds: M.board.includes('leds'), sw0: M.board.includes('sw0'), keys: M.board.includes('keys'), interactive: false,
+    swPressed: !((s.regs.PINB >> 7) & 1), keyPressed: n => !((s.regs.PIND >> n) & 1)
+  });
+}
+
+/* ---- uitrekenspoor ---- */
+function traceHTML(log) {
+  if (!log || !log.length) return '';
+  return '<ol class="trace">' + log.map(en =>
+    `<li><div class="tr-src">${hl(en.code)}</div>` +
+    en.lines.map((l, i) => `<div class="tr-eq${i === en.lines.length - 1 ? ' last' : ''}"><span class="eqv">≡</span>${hl(l)}</div>`).join('') +
+    (en.verdict ? `<div class="tr-verdict ${en.verdict}">Uitkomst <b>${en.verdict}</b>${en.branch ? ': ' + en.branch : '.'}</div>` : '') +
+    en.notes.map(n => `<div class="tr-note">${esc(n)}</div>`).join('') + '</li>').join('') + '</ol>';
+}
+const head = (kind, pill, title, extra = '') => `<div class="fb-head"><span class="pill ${kind}">${pill}</span><h2>${title}</h2>${extra}</div>`;
+const starsHTML = n => `<span class="s-on">${'★'.repeat(n)}</span><span class="s-off">${'★'.repeat(3 - n)}</span>`;
+function errBlock(e, src) {
+  if (e.pos == null) return `<p>${esc(e.message)}</p>`;
+  const before = src.slice(0, e.pos);
+  const lineNo = before.split('\n').length;
+  const col = e.pos - before.lastIndexOf('\n') - 1;
+  const line = src.split('\n')[lineNo - 1] || '';
+  return `<p>${esc(e.message)}</p><pre class="err-pre">regel ${lineNo}\n${esc(line)}\n${' '.repeat(Math.max(0, col))}<span class="caret">^</span></pre>`;
+}
+
+/* =====================================================================
+   MISSIES
+   ===================================================================== */
+let CUR = null;
+function updateTotal() {
+  const got = MISSIONS.reduce((a, M) => a + ((PROG.m[M.id] && PROG.m[M.id].stars) || 0), 0);
+  $('#total').innerHTML = `<b>★ ${got}</b> / ${MISSIONS.length * 3}`;
+}
+function renderRail() {
+  $('#rail').innerHTML = Object.entries(SECS).map(([k, s]) =>
+    `<div class="rail-sec"><div class="rail-h"><span class="rail-k">${k}</span><div><b>${s.name}</b><small>${esc(s.sub)}</small></div></div><div class="rail-list">` +
+    MISSIONS.filter(M => M.sec === k).map(M => {
+      const st = (PROG.m[M.id] && PROG.m[M.id].stars) || 0;
+      return `<button type="button" class="mbtn${st ? ' done' : ''}" data-m="${M.id}"${CUR && CUR.M.id === M.id ? ' aria-current="true"' : ''}><span class="mcode">${M.id}</span><span class="mt">${M.title}${M.hard ? '<i class="hard">uitdaging</i>' : ''}</span><span class="mst" aria-label="${st} van 3 sterren">${starsHTML(st)}</span></button>`;
+    }).join('') + '</div></div>').join('');
+}
+function openMission(id, restore) {
+  const M = MISSIONS.find(x => x.id === id) || MISSIONS[0];
+  CUR = restore ? { ...restore, M } : { M, shown: M.setup(rnd(8)), attempts: 0, hint: false, sol: false, solArmed: false };
+  PROG.last = M.id; save();
+  renderRail();
+  const cur = $('#rail [aria-current="true"]');
+  if (cur && cur.scrollIntoView && window.innerWidth <= 920) cur.scrollIntoView({ block: 'nearest', inline: 'center' });
+  $('#m-eyebrow').textContent = `${M.id} · ${SECS[M.sec].name}`;
+  $('#m-title').textContent = M.title;
+  $('#m-story').innerHTML = M.story;
+  $('#m-ref').textContent = 'Bron: ' + M.ref;
+  $('#m-frame').classList.toggle('cond', M.kind === 'cond');
+  const code = $('#code');
+  code.placeholder = M.kind === 'cond' ? 'conditie, bijvoorbeeld  x & (1 << 0)' : 'Typ hier je C-code. Ctrl+Enter voert uit.';
+  code.rows = M.kind === 'cond' ? 2 : 5;
+  code.value = restore && restore.code != null ? restore.code : ((PROG.m[M.id] && PROG.m[M.id].code) || '');
+  $('#m-fb').innerHTML = '';
+  renderHintBox();
+  renderMState(CUR.shown, null);
+}
+function renderMState(s, after, label) {
+  const { M } = CUR;
+  $('#m-regs').innerHTML = M.show.map(n => regCard(n, valOf(s, n), { type: s.vars[n] && s.vars[n].type })).join('');
+  const wrap = $('#m-boardwrap');
+  wrap.hidden = !M.board;
+  if (M.board) {
+    $('#m-board').innerHTML = missionBoard(M, after || s);
+    $('#m-board-label').textContent = after ? (label || 'Hardware na jouw code') : 'Hardware in de beginstand';
+  }
+}
+function renderHintBox() {
+  const { M } = CUR, box = $('#m-hint');
+  const parts = [];
+  if (CUR.hint) parts.push(`<div class="sec-h"><span>Hint</span></div><p>${M.hint}</p>`);
+  if (CUR.sol) parts.push(`<div class="sec-h"><span>Voorbeeldoplossing</span><button type="button" class="link" data-act="m-copy">In de editor zetten</button></div><pre class="code">${hl(M.sol)}</pre>`);
+  box.innerHTML = parts.join('');
+  box.hidden = !parts.length;
+  const sb = $('#m-solbtn');
+  sb.textContent = CUR.sol ? 'Oplossing staat hieronder' : CUR.solArmed ? 'Zeker weten? Dan max. 1 ster' : 'Oplossing tonen';
+  sb.disabled = !!CUR.sol;
+}
+function setFb(html) {
+  const fb = $('#m-fb');
+  fb.innerHTML = html;
+  const r = fb.getBoundingClientRect();
+  if (r.top > window.innerHeight - 80) fb.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' });
+}
+function cmpNames(M, c) {
+  const s = new Set(M.show);
+  for (const r in REG) if (c.got.regs[r] !== c.init.regs[r] || c.got.regs[r] !== c.exp.regs[r]) s.add(r);
+  for (const v in c.init.vars) if (c.got.vars[v].v !== c.init.vars[v].v || c.got.vars[v].v !== c.exp.vars[v].v) s.add(v);
+  return [...s];
+}
+function cmpBlock(names, c, ok) {
+  return '<div class="regs">' + names.map(n => {
+    const type = c.init.vars[n] && c.init.vars[n].type;
+    const b = valOf(c.init, n), g = valOf(c.got, n), x = valOf(c.exp, n);
+    const rows = ok
+      ? [{ label: 'Begin', v: b }, { label: 'Na', v: g, cls: k => ((b ^ g) >> k) & 1 ? 'chg' : '' }]
+      : [{ label: 'Begin', v: b }, { label: 'Jij', v: g, cls: k => ((g ^ x) >> k) & 1 ? 'bad' : '' }, { label: 'Verwacht', v: x, cls: k => ((g ^ x) >> k) & 1 ? 'want' : '' }];
+    return cmpCard(n, rows, type);
+  }).join('') + '</div>';
+}
+function diffList(names, c) {
+  const items = [];
+  for (const n of names) {
+    const g = valOf(c.got, n), x = valOf(c.exp, n);
+    if (g === x) continue;
+    const bits = BITS.filter(k => ((g ^ x) >> k) & 1).map(k => `bit ${k} is ${(g >> k) & 1}, moet ${(x >> k) & 1} zijn`);
+    items.push(`<li>${C(n)}: ${bits.join('; ')}</li>`);
+  }
+  return items.length ? `<ul class="diff">${items.join('')}</ul>` : '';
+}
+function testsHTML(res) {
+  return `<div class="tests"><span class="sec-h">${res.length} beginwaarden getest</span>${res.map((r, i) => `<span class="tchip ${r.ok ? 'ok' : 'bad'}" title="Test ${i + 1}${i === 0 ? ': de beginstand hierboven' : ''}">${r.ok ? '✓' : '✗'}</span>`).join('')}</div>`;
+}
+function condTable(M, res) {
+  const nm = M.show[0];
+  return `<div class="ctab-wrap"><table class="ctab"><thead><tr><th>Test</th><th>${nm}</th><th>Jouw conditie</th><th>Moet zijn</th><th></th></tr></thead><tbody>` +
+    res.map((r, i) => { const bs = bin8(valOf(r.init, nm)); return `<tr class="${r.ok ? '' : 'bad'}"><td>${i + 1}</td><td class="mono">0b${bs.slice(0, 4)} ${bs.slice(4)}</td><td>${r.err ? 'fout' : r.v ? 'waar' : 'onwaar'}</td><td>${r.want ? 'waar' : 'onwaar'}</td><td class="${r.ok ? 'ok' : ''}">${r.ok ? '✓' : '✗'}</td></tr>`; }).join('') +
+    '</tbody></table></div>';
+}
+
+function runMission() {
+  const { M } = CUR;
+  const src = $('#code').value;
+  const pm = PROG.m[M.id] = Object.assign(PROG.m[M.id] || {}, { code: src });
+  save();
+  if (!src.trim()) return setFb(head('warn', 'Leeg', 'Typ eerst je code') + `<p>${M.kind === 'cond' ? 'Typ de conditie die tussen de haakjes van de if komt.' : 'Schrijf je C-opdracht(en) in het vak en kies Uitvoeren.'}</p>`);
+  let res;
+  try { res = checkMission(M, src, CUR.shown); }
+  catch (e) { if (e instanceof CErr) return setFb(head('warn', 'Syntax', 'Dit begrijpt de compiler niet') + errBlock(e, src)); throw e; }
+  const r0 = res.results[0];
+  if (r0.err) return setFb(head('warn', 'Fout', 'Dit kan de microcontroller niet uitvoeren') + errBlock(r0.err, src));
+
+  const warn = res.warnings.map(w => `<p class="warnline">${esc(w)}</p>`).join('');
+  const chk = M.check ? M.check(res.prog) : null;
+  const badI = res.results.findIndex(r => !r.ok);
+  const ok = badI < 0 && !chk;
+  const ci = badI < 0 ? 0 : badI;
+  const c = res.results[ci];
+  let h = '';
+
+  if (ok) {
+    const st = CUR.sol ? 1 : (CUR.attempts === 0 && !CUR.hint) ? 3 : CUR.attempts <= 2 ? 2 : 1;
+    pm.stars = Math.max(pm.stars || 0, st);
+    save(); renderRail(); updateTotal();
+    h += head('ok', 'Gehaald', 'Klopt voor alle beginwaarden', `<span class="fb-stars" aria-label="${st} van 3 sterren">${starsHTML(st)}</span>`);
+    h += testsHTML(res.results) + warn;
+    const notes = nameNotes(res.prog);
+    if (notes.length) h += `<div class="hints">${notes.map(n => `<p>${n}</p>`).join('')}</div>`;
+  } else {
+    CUR.attempts++;
+    if (chk) h += head('bad', 'Nog niet', 'Gebruik de techniek uit de opdracht') + `<p>${chk}</p>`;
+    else if (badI > 0) h += head('bad', 'Bijna', 'Klopt voor deze beginwaarde, maar niet voor alle') + `<p>Bitlab test je code met ${res.results.length} verschillende beginwaarden. Bij test ${badI + 1} gaat het mis. Waarschijnlijk hangt je code af van de bits die toevallig al goed stonden.</p>`;
+    else h += head('bad', 'Nog niet', M.kind === 'cond' ? 'De conditie geeft niet altijd de goede uitkomst' : 'Het resultaat klopt nog niet');
+    h += testsHTML(res.results) + warn;
+    const hints = diagnose(res.prog, M);
+    if (hints.length) h += `<div class="hints">${hints.map(x => `<p>${x}</p>`).join('')}</div>`;
+  }
+
+  if (M.kind === 'cond') {
+    h += `<div><div class="sec-h"><span>Alle tests</span></div>${condTable(M, res.results)}</div>`;
+  } else {
+    const names = cmpNames(M, c);
+    const dl = !ok && !chk ? diffList(names, c) : '';
+    h += `<div><div class="sec-h"><span>${ok ? 'Wat je code deed' : `Test ${ci + 1}`}</span></div>${dl}${dl ? '<div style="height:.6rem"></div>' : ''}${cmpBlock(names, c, ok && !chk)}</div>`;
+  }
+  h += `<div><div class="sec-h"><span>Zo rekent de microcontroller het uit${ci ? ` (test ${ci + 1})` : ''}</span></div>${traceHTML(c.log)}</div>`;
+  if (ok) {
+    h += `<div><div class="sec-h"><span>Voorbeeldoplossing</span></div><pre class="code">${hl(M.sol)}</pre></div>`;
+    const idx = MISSIONS.indexOf(M);
+    h += `<div class="ed-bar">${idx < MISSIONS.length - 1 ? `<button type="button" class="btn primary" data-act="m-next">Volgende missie: ${MISSIONS[idx + 1].id} →</button>` : '<a class="btn primary" href="#voorspel">Alle missies gedaan. Speel een ronde Voorspel →</a>'}<button type="button" class="btn" data-act="m-reroll">Nog eens met andere waarden</button></div>`;
+  }
+  if (M.board && M.kind === 'code' && c.got) renderMState(CUR.shown, c.got, ci ? `Hardware na jouw code (test ${ci + 1})` : 'Hardware na jouw code');
+  setFb(h);
+}
+
+/* =====================================================================
+   VOORSPEL
+   ===================================================================== */
+let PR = null;
+function newRound() { PR = { q: 0, score: 0, streak: 0, best: 0, correct: 0, done: false }; nextQ(true); }
+function nextQ(first) {
+  if (!first) PR.q++;
+  if (PR.q >= 10) { PR.done = true; if (PR.score > (PROG.best || 0)) { PROG.best = PR.score; save(); } renderPredict(); return; }
+  PR.Q = genQ(PR.q);
+  PR.sol = solveQ(PR.Q);
+  PR.ans = PR.Q.kind === 'bool' ? null : PR.Q.begin;
+  PR.checked = false;
+  renderPredict();
+}
+function renderStats() {
+  $('#p-q').textContent = `${Math.min(PR.q + 1, 10)}/10`;
+  $('#p-score').textContent = PR.score;
+  $('#p-streak').textContent = PR.streak;
+  $('#p-best').textContent = Math.max(PROG.best || 0, PR.score);
+}
+function renderPredict() {
+  renderStats();
+  const card = $('#p-card'), fb = $('#p-fb');
+  if (PR.done) {
+    card.innerHTML = `<div class="endcard"><p class="eyebrow">Ronde klaar</p><div class="big">${PR.score}</div><p>${PR.correct} van de 10 goed · langste reeks ${PR.best}${PR.score >= (PROG.best || 0) && PR.score > 0 ? ' · nieuw record' : ''}</p><button type="button" class="btn primary" data-act="p-new">Nieuwe ronde <kbd>↵</kbd></button></div>`;
+    fb.innerHTML = '';
+    return;
+  }
+  const Q = PR.Q;
+  const regs = Q.show.map(n => regCard(n, valOf(Q.state, n), { type: Q.state.vars[n] && Q.state.vars[n].type })).join('');
+  let ans;
+  if (Q.kind === 'bool') {
+    const cl = v => !PR.checked ? '' : v === PR.sol.value ? ' is-ok' : v === PR.ans ? ' is-bad' : '';
+    ans = `<div class="tf"><button type="button" class="btn${cl(1)}" data-tf="1"${PR.checked ? ' disabled' : ''}>Waar <kbd>W</kbd></button><button type="button" class="btn${cl(0)}" data-tf="0"${PR.checked ? ' disabled' : ''}>Onwaar <kbd>O</kbd></button></div>`;
+  } else {
+    const type = Q.state.vars[Q.target] && Q.state.vars[Q.target].type;
+    const want = PR.sol.value;
+    ans = regCard(Q.target, PR.ans, { editable: !PR.checked, scope: 'p', label: 'Jij', type, cls: PR.checked ? k => ((PR.ans ^ want) >> k) & 1 ? 'bad' : '' : null });
+    if (PR.checked && PR.ans !== want) ans += regCard(Q.target, want, { label: 'Goed', type, cls: k => ((PR.ans ^ want) >> k) & 1 ? 'want' : '' });
+  }
+  card.innerHTML = `<p class="pv-prompt">${esc(Q.prompt)}</p>
+    <div class="pv-grid">
+      <div><div class="sec-h"><span>Beginstand</span></div><div class="regs">${regs}</div></div>
+      <div><div class="sec-h"><span>Code</span></div><pre class="code">${hl(Q.code)}</pre>${Q.note ? `<p class="pv-note">${esc(Q.note)}</p>` : ''}</div>
+    </div>
+    <div class="pv-ans"><div class="sec-h"><span>${Q.kind === 'bool' ? 'Jouw antwoord' : `Klik de bits van ${esc(Q.target)} aan`}</span></div>${ans}</div>
+    ${Q.kind === 'value' && !PR.checked ? '<div class="ed-bar"><button type="button" class="btn primary" data-act="p-check">Controleer <kbd>↵</kbd></button><span class="kbd-hint">Toetsen 0 t/m 7 klappen een bit om.</span></div>' : ''}`;
+  if (!PR.checked) { fb.innerHTML = ''; return; }
+  const last = PR.q === 9;
+  const want = PR.sol.value;
+  const title = PR.ok ? `+${PR.gained} punten` : Q.kind === 'bool' ? `De conditie is ${want ? 'waar' : 'onwaar'}` : `Het goede antwoord is 0b${bin8(want)} (0x${hex2(want)})`;
+  fb.innerHTML = head(PR.ok ? 'ok' : 'bad', PR.ok ? 'Goed' : 'Fout', title, PR.ok && PR.streak > 1 ? `<span class="pill warn">reeks ${PR.streak}</span>` : '') +
+    `<div><div class="sec-h"><span>Zo rekent de microcontroller het uit</span></div>${traceHTML(PR.sol.log)}</div>` +
+    `<div class="ed-bar"><button type="button" class="btn primary" data-act="p-next">${last ? 'Bekijk je score' : 'Volgende vraag'} <kbd>↵</kbd></button></div>`;
+}
+function finishQ(ok) {
+  PR.checked = true; PR.ok = ok; PR.gained = 0;
+  if (ok) { PR.gained = 100 + 20 * Math.min(PR.streak, 5); PR.score += PR.gained; PR.streak++; PR.correct++; PR.best = Math.max(PR.best, PR.streak); }
+  else PR.streak = 0;
+  renderPredict();
+  const nb = $('[data-act="p-next"]'); if (nb) nb.focus({ preventScroll: true });
+}
+function checkQ() { if (PR && !PR.checked && !PR.done && PR.Q.kind === 'value') finishQ(PR.ans === PR.sol.value); }
+function answerBool(v) { if (!PR || PR.checked || PR.done) return; PR.ans = v; finishQ(v === PR.sol.value); }
+
+/* =====================================================================
+   LAB
+   ===================================================================== */
+const LAB = { st: mkState({}, { x: ['uint8_t', 0], y: ['uint8_t', 0] }), ext: { B7: 1 } };
+const labMachine = () => new Machine(LAB.st, { hw: true, ext: LAB.ext });
+function renderLab() {
+  const m = labMachine(), s = m.snap();
+  const names = ['DDRB', 'PORTB', 'PINB', 'DDRD', 'PORTD', 'PIND'];
+  if (s.regs.DDRC || s.regs.PORTC) names.push('DDRC', 'PORTC', 'PINC');
+  $('#lab-regs').innerHTML = names.map(n => {
+    const r = REG[n], isPin = r.kind === 'PIN';
+    return regCard(n, s.regs[n], { editable: !isPin, scope: 'lab', floating: isPin ? m.pin(r.port).floating : 0, note: isPin ? 'Alleen lezen. Volgt uit DDR, PORT en de knoppen; ? betekent een zwevende ingang.' : '' });
+  }).join('') + Object.keys(s.vars).map(v => regCard(v, s.vars[v].v, { editable: true, scope: 'lab', type: s.vars[v].type })).join('');
+  $('#lab-board').innerHTML = boardHTML(s, { leds: true, sw0: true, keys: true, interactive: true, swPressed: LAB.ext.B7 === 0, keyPressed: n => LAB.ext['D' + n] === 0 });
+}
+function runLab(reason) {
+  const src = $('#lab-code').value;
+  PROG.lab = src; save();
+  const out = $('#lab-out');
+  if (!src.trim()) { out.innerHTML = `<div class="fb">${head('warn', 'Leeg', 'Typ eerst wat code')}<p>Of kies hierboven een voorbeeld.</p></div>`; renderLab(); return; }
+  let parsed;
+  try { parsed = parseProgram(src); }
+  catch (e) { if (e instanceof CErr) { out.innerHTML = `<div class="fb">${head('warn', 'Syntax', 'Dit begrijpt de compiler niet')}${errBlock(e, src)}</div>`; renderLab(); return; } throw e; }
+  const m = labMachine();
+  try {
+    const log = execute(parsed.prog, m, true);
+    LAB.st = { regs: { ...m.regs }, vars: m.vars };
+    const n = log.length;
+    out.innerHTML = `<div class="fb">${head('ok', 'Uitgevoerd', `${n} ${n === 1 ? 'opdracht' : 'opdrachten'}`, reason ? `<span class="kbd-hint">${esc(reason)}</span>` : '')}${parsed.warnings.map(w => `<p class="warnline">${esc(w)}</p>`).join('')}${traceHTML(log)}</div>`;
+  } catch (e) {
+    if (!(e instanceof CErr)) throw e;
+    out.innerHTML = `<div class="fb">${head('warn', 'Fout', 'Dit kan de microcontroller niet uitvoeren')}${errBlock(e, src)}<p class="warnline">De registers zijn niet veranderd.</p></div>`;
+  }
+  renderLab();
+}
+function labKey(key) {
+  if (key === 'B7') LAB.ext.B7 = LAB.ext.B7 === 0 ? 1 : 0;
+  else LAB.ext[key] = LAB.ext[key] === 0 ? undefined : 0;
+  const label = key === 'B7' ? 'SW0' : 'K' + (6 - Number(key[1]));
+  if ($('#lab-loop').checked) runLab(`opnieuw uitgevoerd: ${label} ${(key === 'B7' ? LAB.ext.B7 === 0 : LAB.ext[key] === 0) ? 'ingedrukt' : 'losgelaten'}`);
+  else renderLab();
+  const b = $(`[data-key="${key}"]`); if (b) b.focus({ preventScroll: true });
+}
+
+/* =====================================================================
+   BEDIENING
+   ===================================================================== */
+function toggleBit(scope, name, n) {
+  if (scope === 'p') {
+    if (!PR || PR.checked) return;
+    PR.ans ^= (1 << n);
+    renderPredict();
+  } else if (scope === 'lab') {
+    if (REG[name]) LAB.st.regs[name] = (LAB.st.regs[name] ^ (1 << n)) & REG[name].mask;
+    else if (LAB.st.vars[name]) LAB.st.vars[name].v = wrapT(LAB.st.vars[name].v ^ (1 << n), LAB.st.vars[name].type);
+    renderLab();
+  }
+  const b = $(`.pad[data-scope="${scope}"][data-name="${name}"][data-bit="${n}"]`);
+  if (b) b.focus({ preventScroll: true });
+}
+const ACTIONS = {
+  'm-run': runMission,
+  'm-hint': () => { CUR.hint = true; renderHintBox(); },
+  'm-sol': () => { if (CUR.sol) return; if (!CUR.solArmed) { CUR.solArmed = true; } else { CUR.sol = true; } renderHintBox(); },
+  'm-copy': () => { $('#code').value = CUR.M.sol; $('#code').focus(); },
+  'm-reroll': () => { CUR.shown = CUR.M.setup(rnd(8)); $('#m-fb').innerHTML = ''; renderMState(CUR.shown, null); },
+  'm-next': () => { const i = MISSIONS.indexOf(CUR.M); if (i < MISSIONS.length - 1) { openMission(MISSIONS[i + 1].id); window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' }); } },
+  'p-check': checkQ,
+  'p-next': () => nextQ(false),
+  'p-new': newRound,
+  'lab-run': () => runLab(),
+  'lab-reset': () => { LAB.st = mkState({}, { x: ['uint8_t', 0], y: ['uint8_t', 0] }); LAB.ext = { B7: 1 }; $('#lab-out').innerHTML = `<div class="fb">${head('ok', 'Reset', 'Alle registers staan weer op 0')}<p>Zo staan ze ook na een reset van de microcontroller.</p></div>`; renderLab(); }
+};
+document.addEventListener('click', e => {
+  const t = e.target.closest('button');
+  if (!t) return;
+  if (t.dataset.m) { openMission(t.dataset.m); return; }
+  if (t.dataset.scope && t.classList.contains('pad')) { toggleBit(t.dataset.scope, t.dataset.name, Number(t.dataset.bit)); return; }
+  if (t.dataset.key) { labKey(t.dataset.key); return; }
+  if (t.dataset.tf) { answerBool(Number(t.dataset.tf)); return; }
+  if (t.dataset.act && ACTIONS[t.dataset.act]) ACTIONS[t.dataset.act](t);
+});
+document.addEventListener('keydown', e => {
+  const tag = e.target.tagName;
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+    if (e.target.id === 'code') { e.preventDefault(); runMission(); }
+    else if (e.target.id === 'lab-code') { e.preventDefault(); runLab(); }
+    return;
+  }
+  if (APP.view !== 'voorspel' || !PR || tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT' || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (/^[0-7]$/.test(e.key) && !PR.done && !PR.checked && PR.Q.kind === 'value') { e.preventDefault(); toggleBit('p', PR.Q.target, Number(e.key)); return; }
+  if (!PR.done && !PR.checked && PR.Q.kind === 'bool' && (e.key === 'w' || e.key === 'o')) { e.preventDefault(); answerBool(e.key === 'w' ? 1 : 0); return; }
+  if (e.key === 'Enter') {
+    const a = document.activeElement;
+    if (a && a.tagName === 'BUTTON' && !a.classList.contains('pad')) return;
+    e.preventDefault();
+    if (PR.done) newRound(); else if (PR.checked) nextQ(false); else checkQ();
+  }
+});
+$('#code').addEventListener('input', () => { if (CUR) CUR.code = $('#code').value; });
+
+/* ---- weergaven ---- */
+const APP = { view: 'missies' };
+const VIEWS = ['missies', 'voorspel', 'lab'];
+function showView() {
+  const h = location.hash.slice(1);
+  const v = VIEWS.includes(h) ? h : 'missies';
+  const changed = APP.view !== v;
+  APP.view = v;
+  for (const x of VIEWS) $('#v-' + x).hidden = x !== v;
+  $$('.tab').forEach(a => { if (a.getAttribute('href') === '#' + v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  if (v === 'voorspel') { if (!PR) newRound(); else renderPredict(); }
+  if (v === 'lab') renderLab();
+  if (changed) window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', showView);
+
+/* ---- start ---- */
+const sel = $('#lab-ex');
+sel.innerHTML = '<option value="">Kies een voorbeeld…</option>' + EXAMPLES.map((x, i) => `<option value="${i}">${esc(x.name)}</option>`).join('');
+sel.addEventListener('change', () => {
+  if (sel.value === '') return;
+  $('#lab-code').value = EXAMPLES[Number(sel.value)].code;
+  sel.value = '';
+  runLab('voorbeeld geladen');
+});
+
+function start(data) {
+  data = data || {};
+  if (data.lab) { LAB.st = data.lab.st; LAB.ext = data.lab.ext; }
+  if (data.pr) PR = data.pr;
+  const mid = (data.cur && data.cur.id) || PROG.last || 'A1';
+  openMission(mid, data.cur ? { shown: data.cur.shown, attempts: data.cur.attempts, hint: data.cur.hint, sol: data.cur.sol, solArmed: false, code: data.cur.code } : null);
+  $('#lab-code').value = data.labCode != null ? data.labCode : (PROG.lab || EXAMPLES[0].code);
+  if (!data.lab) runLab(); else renderLab();
+  updateTotal();
+  showView();
+}
+const hot = window.claude && window.claude.hot;
+if (hot && typeof hot.snapshot === 'function') {
+  hot.snapshot(() => ({
+    cur: CUR ? { id: CUR.M.id, shown: CUR.shown, attempts: CUR.attempts, hint: CUR.hint, sol: CUR.sol, code: $('#code').value } : null,
+    pr: PR, lab: { st: LAB.st, ext: LAB.ext }, labCode: $('#lab-code').value
+  }));
+}
+if (hot && typeof hot.ready === 'function') hot.ready(start); else start(hot && hot.data ? hot.data : {});
+</script>
